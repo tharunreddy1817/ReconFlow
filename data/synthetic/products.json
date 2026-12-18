@@ -1,0 +1,802 @@
+[
+    {
+        "product_id": "PRD-001",
+        "sku": "SKU-00001",
+        "product_name": "Orion Headphones",
+        "category": "Electronics",
+        "unit_price_cents": 36176,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-002",
+        "sku": "SKU-00002",
+        "product_name": "Orion Pen Pack",
+        "category": "Office Supplies",
+        "unit_price_cents": 2159,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-003",
+        "sku": "SKU-00003",
+        "product_name": "Vertex Conference Table",
+        "category": "Furniture",
+        "unit_price_cents": 77512,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-004",
+        "sku": "SKU-00004",
+        "product_name": "Orion Router",
+        "category": "Networking",
+        "unit_price_cents": 1252,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-005",
+        "sku": "SKU-00005",
+        "product_name": "Vertex Webcam",
+        "category": "Electronics",
+        "unit_price_cents": 46083,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-006",
+        "sku": "SKU-00006",
+        "product_name": "Orion Mouse",
+        "category": "Electronics",
+        "unit_price_cents": 48733,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-007",
+        "sku": "SKU-00007",
+        "product_name": "Nova Network Switch",
+        "category": "Networking",
+        "unit_price_cents": 8007,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-008",
+        "sku": "SKU-00008",
+        "product_name": "Nova Webcam",
+        "category": "Electronics",
+        "unit_price_cents": 46176,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-009",
+        "sku": "SKU-00009",
+        "product_name": "Vertex Ethernet Cable",
+        "category": "Networking",
+        "unit_price_cents": 35690,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-010",
+        "sku": "SKU-00010",
+        "product_name": "Nova Ethernet Cable",
+        "category": "Networking",
+        "unit_price_cents": 17986,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-011",
+        "sku": "SKU-00011",
+        "product_name": "Vertex External SSD",
+        "category": "Storage",
+        "unit_price_cents": 26185,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-012",
+        "sku": "SKU-00012",
+        "product_name": "Vertex Paper Ream",
+        "category": "Office Supplies",
+        "unit_price_cents": 2886,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-013",
+        "sku": "SKU-00013",
+        "product_name": "Vertex Keyboard",
+        "category": "Electronics",
+        "unit_price_cents": 8810,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-014",
+        "sku": "SKU-00014",
+        "product_name": "Atlas Network Adapter",
+        "category": "Networking",
+        "unit_price_cents": 19734,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-015",
+        "sku": "SKU-00015",
+        "product_name": "Nova USB Drive",
+        "category": "Storage",
+        "unit_price_cents": 15246,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-016",
+        "sku": "SKU-00016",
+        "product_name": "Orion Webcam",
+        "category": "Electronics",
+        "unit_price_cents": 11865,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-017",
+        "sku": "SKU-00017",
+        "product_name": "Vertex Bookshelf",
+        "category": "Furniture",
+        "unit_price_cents": 64470,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-018",
+        "sku": "SKU-00018",
+        "product_name": "Atlas Mouse",
+        "category": "Electronics",
+        "unit_price_cents": 1712,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-019",
+        "sku": "SKU-00019",
+        "product_name": "Atlas USB Drive",
+        "category": "Storage",
+        "unit_price_cents": 24661,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-020",
+        "sku": "SKU-00020",
+        "product_name": "Vertex Binder",
+        "category": "Office Supplies",
+        "unit_price_cents": 2257,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-021",
+        "sku": "SKU-00021",
+        "product_name": "Orion External SSD",
+        "category": "Storage",
+        "unit_price_cents": 17403,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-022",
+        "sku": "SKU-00022",
+        "product_name": "Atlas Ethernet Cable",
+        "category": "Networking",
+        "unit_price_cents": 12208,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-023",
+        "sku": "SKU-00023",
+        "product_name": "Vertex Memory Card",
+        "category": "Storage",
+        "unit_price_cents": 17635,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-024",
+        "sku": "SKU-00024",
+        "product_name": "Nova Pen Pack",
+        "category": "Office Supplies",
+        "unit_price_cents": 971,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-025",
+        "sku": "SKU-00025",
+        "product_name": "Nova Mouse",
+        "category": "Electronics",
+        "unit_price_cents": 42479,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-026",
+        "sku": "SKU-00026",
+        "product_name": "Orion Desk",
+        "category": "Furniture",
+        "unit_price_cents": 44117,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-027",
+        "sku": "SKU-00027",
+        "product_name": "Vertex Stapler",
+        "category": "Office Supplies",
+        "unit_price_cents": 4258,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-028",
+        "sku": "SKU-00028",
+        "product_name": "Nova Office Chair",
+        "category": "Furniture",
+        "unit_price_cents": 84818,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-029",
+        "sku": "SKU-00029",
+        "product_name": "Atlas Office Chair",
+        "category": "Furniture",
+        "unit_price_cents": 31071,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-030",
+        "sku": "SKU-00030",
+        "product_name": "Vertex Cabinet",
+        "category": "Furniture",
+        "unit_price_cents": 25032,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-031",
+        "sku": "SKU-00031",
+        "product_name": "Nova Bookshelf",
+        "category": "Furniture",
+        "unit_price_cents": 54009,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-032",
+        "sku": "SKU-00032",
+        "product_name": "Orion Office Chair",
+        "category": "Furniture",
+        "unit_price_cents": 26174,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-033",
+        "sku": "SKU-00033",
+        "product_name": "Orion Paper Ream",
+        "category": "Office Supplies",
+        "unit_price_cents": 4518,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-034",
+        "sku": "SKU-00034",
+        "product_name": "Atlas Desk",
+        "category": "Furniture",
+        "unit_price_cents": 74514,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-035",
+        "sku": "SKU-00035",
+        "product_name": "Atlas External SSD",
+        "category": "Storage",
+        "unit_price_cents": 1018,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-036",
+        "sku": "SKU-00036",
+        "product_name": "Nova Notebook",
+        "category": "Office Supplies",
+        "unit_price_cents": 2755,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-037",
+        "sku": "SKU-00037",
+        "product_name": "Orion Ethernet Cable",
+        "category": "Networking",
+        "unit_price_cents": 32521,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-038",
+        "sku": "SKU-00038",
+        "product_name": "Atlas Notebook",
+        "category": "Office Supplies",
+        "unit_price_cents": 259,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-039",
+        "sku": "SKU-00039",
+        "product_name": "Orion Bookshelf",
+        "category": "Furniture",
+        "unit_price_cents": 19662,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-040",
+        "sku": "SKU-00040",
+        "product_name": "Atlas Router",
+        "category": "Networking",
+        "unit_price_cents": 24288,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-041",
+        "sku": "SKU-00041",
+        "product_name": "Vertex Headphones",
+        "category": "Electronics",
+        "unit_price_cents": 21653,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-042",
+        "sku": "SKU-00042",
+        "product_name": "Atlas Cabinet",
+        "category": "Furniture",
+        "unit_price_cents": 36385,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-043",
+        "sku": "SKU-00043",
+        "product_name": "Nova Conference Table",
+        "category": "Furniture",
+        "unit_price_cents": 12592,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-044",
+        "sku": "SKU-00044",
+        "product_name": "Vertex Router",
+        "category": "Networking",
+        "unit_price_cents": 16285,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-045",
+        "sku": "SKU-00045",
+        "product_name": "Nova Keyboard",
+        "category": "Electronics",
+        "unit_price_cents": 38682,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-046",
+        "sku": "SKU-00046",
+        "product_name": "Atlas Binder",
+        "category": "Office Supplies",
+        "unit_price_cents": 745,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-047",
+        "sku": "SKU-00047",
+        "product_name": "Nova Router",
+        "category": "Networking",
+        "unit_price_cents": 6113,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-048",
+        "sku": "SKU-00048",
+        "product_name": "Orion USB Drive",
+        "category": "Storage",
+        "unit_price_cents": 24983,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-049",
+        "sku": "SKU-00049",
+        "product_name": "Atlas Paper Ream",
+        "category": "Office Supplies",
+        "unit_price_cents": 4081,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-050",
+        "sku": "SKU-00050",
+        "product_name": "Vertex Hard Drive",
+        "category": "Storage",
+        "unit_price_cents": 27739,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-051",
+        "sku": "SKU-00051",
+        "product_name": "Nova Desk",
+        "category": "Furniture",
+        "unit_price_cents": 14071,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-052",
+        "sku": "SKU-00052",
+        "product_name": "Nova Access Point",
+        "category": "Networking",
+        "unit_price_cents": 35411,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-053",
+        "sku": "SKU-00053",
+        "product_name": "Vertex Office Chair",
+        "category": "Furniture",
+        "unit_price_cents": 21483,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-054",
+        "sku": "SKU-00054",
+        "product_name": "Nova External SSD",
+        "category": "Storage",
+        "unit_price_cents": 5207,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-055",
+        "sku": "SKU-00055",
+        "product_name": "Orion Network Adapter",
+        "category": "Networking",
+        "unit_price_cents": 31648,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-056",
+        "sku": "SKU-00056",
+        "product_name": "Vertex Access Point",
+        "category": "Networking",
+        "unit_price_cents": 36531,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-057",
+        "sku": "SKU-00057",
+        "product_name": "Orion Hard Drive",
+        "category": "Storage",
+        "unit_price_cents": 6410,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-058",
+        "sku": "SKU-00058",
+        "product_name": "Atlas Webcam",
+        "category": "Electronics",
+        "unit_price_cents": 18870,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-059",
+        "sku": "SKU-00059",
+        "product_name": "Nova Hard Drive",
+        "category": "Storage",
+        "unit_price_cents": 18290,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-060",
+        "sku": "SKU-00060",
+        "product_name": "Orion Monitor",
+        "category": "Electronics",
+        "unit_price_cents": 41253,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-061",
+        "sku": "SKU-00061",
+        "product_name": "Nova SSD",
+        "category": "Storage",
+        "unit_price_cents": 14865,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-062",
+        "sku": "SKU-00062",
+        "product_name": "Atlas Monitor",
+        "category": "Electronics",
+        "unit_price_cents": 15380,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-063",
+        "sku": "SKU-00063",
+        "product_name": "Nova Network Adapter",
+        "category": "Networking",
+        "unit_price_cents": 35843,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-064",
+        "sku": "SKU-00064",
+        "product_name": "Vertex Pen Pack",
+        "category": "Office Supplies",
+        "unit_price_cents": 1747,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-065",
+        "sku": "SKU-00065",
+        "product_name": "Orion Cabinet",
+        "category": "Furniture",
+        "unit_price_cents": 98447,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-066",
+        "sku": "SKU-00066",
+        "product_name": "Orion Access Point",
+        "category": "Networking",
+        "unit_price_cents": 20928,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-067",
+        "sku": "SKU-00067",
+        "product_name": "Vertex SSD",
+        "category": "Storage",
+        "unit_price_cents": 14074,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-068",
+        "sku": "SKU-00068",
+        "product_name": "Nova Memory Card",
+        "category": "Storage",
+        "unit_price_cents": 23009,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-069",
+        "sku": "SKU-00069",
+        "product_name": "Nova Cabinet",
+        "category": "Furniture",
+        "unit_price_cents": 90180,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-070",
+        "sku": "SKU-00070",
+        "product_name": "Nova Paper Ream",
+        "category": "Office Supplies",
+        "unit_price_cents": 3159,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-071",
+        "sku": "SKU-00071",
+        "product_name": "Vertex Network Switch",
+        "category": "Networking",
+        "unit_price_cents": 29211,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-072",
+        "sku": "SKU-00072",
+        "product_name": "Vertex USB Drive",
+        "category": "Storage",
+        "unit_price_cents": 17959,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-073",
+        "sku": "SKU-00073",
+        "product_name": "Atlas Stapler",
+        "category": "Office Supplies",
+        "unit_price_cents": 3798,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-074",
+        "sku": "SKU-00074",
+        "product_name": "Orion Binder",
+        "category": "Office Supplies",
+        "unit_price_cents": 1091,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-075",
+        "sku": "SKU-00075",
+        "product_name": "Orion Network Switch",
+        "category": "Networking",
+        "unit_price_cents": 16746,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-076",
+        "sku": "SKU-00076",
+        "product_name": "Orion Memory Card",
+        "category": "Storage",
+        "unit_price_cents": 8362,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-077",
+        "sku": "SKU-00077",
+        "product_name": "Nova Binder",
+        "category": "Office Supplies",
+        "unit_price_cents": 624,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-078",
+        "sku": "SKU-00078",
+        "product_name": "Orion Keyboard",
+        "category": "Electronics",
+        "unit_price_cents": 23656,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-079",
+        "sku": "SKU-00079",
+        "product_name": "Vertex Network Adapter",
+        "category": "Networking",
+        "unit_price_cents": 1878,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-080",
+        "sku": "SKU-00080",
+        "product_name": "Vertex Notebook",
+        "category": "Office Supplies",
+        "unit_price_cents": 4919,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-081",
+        "sku": "SKU-00081",
+        "product_name": "Atlas Network Switch",
+        "category": "Networking",
+        "unit_price_cents": 36801,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-082",
+        "sku": "SKU-00082",
+        "product_name": "Atlas Headphones",
+        "category": "Electronics",
+        "unit_price_cents": 16580,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-083",
+        "sku": "SKU-00083",
+        "product_name": "Orion Stapler",
+        "category": "Office Supplies",
+        "unit_price_cents": 4920,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-084",
+        "sku": "SKU-00084",
+        "product_name": "Nova Stapler",
+        "category": "Office Supplies",
+        "unit_price_cents": 1904,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-085",
+        "sku": "SKU-00085",
+        "product_name": "Atlas Bookshelf",
+        "category": "Furniture",
+        "unit_price_cents": 5942,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-086",
+        "sku": "SKU-00086",
+        "product_name": "Atlas Hard Drive",
+        "category": "Storage",
+        "unit_price_cents": 3326,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-087",
+        "sku": "SKU-00087",
+        "product_name": "Atlas Access Point",
+        "category": "Networking",
+        "unit_price_cents": 4358,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-088",
+        "sku": "SKU-00088",
+        "product_name": "Orion Conference Table",
+        "category": "Furniture",
+        "unit_price_cents": 35007,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-089",
+        "sku": "SKU-00089",
+        "product_name": "Atlas SSD",
+        "category": "Storage",
+        "unit_price_cents": 3208,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-090",
+        "sku": "SKU-00090",
+        "product_name": "Vertex Monitor",
+        "category": "Electronics",
+        "unit_price_cents": 3558,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-091",
+        "sku": "SKU-00091",
+        "product_name": "Nova Monitor",
+        "category": "Electronics",
+        "unit_price_cents": 23154,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-092",
+        "sku": "SKU-00092",
+        "product_name": "Vertex Desk",
+        "category": "Furniture",
+        "unit_price_cents": 14287,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-093",
+        "sku": "SKU-00093",
+        "product_name": "Atlas Conference Table",
+        "category": "Furniture",
+        "unit_price_cents": 72391,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-094",
+        "sku": "SKU-00094",
+        "product_name": "Atlas Memory Card",
+        "category": "Storage",
+        "unit_price_cents": 8798,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-095",
+        "sku": "SKU-00095",
+        "product_name": "Nova Headphones",
+        "category": "Electronics",
+        "unit_price_cents": 19750,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-096",
+        "sku": "SKU-00096",
+        "product_name": "Atlas Pen Pack",
+        "category": "Office Supplies",
+        "unit_price_cents": 4076,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-097",
+        "sku": "SKU-00097",
+        "product_name": "Vertex Mouse",
+        "category": "Electronics",
+        "unit_price_cents": 15540,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-098",
+        "sku": "SKU-00098",
+        "product_name": "Atlas Keyboard",
+        "category": "Electronics",
+        "unit_price_cents": 36839,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-099",
+        "sku": "SKU-00099",
+        "product_name": "Orion SSD",
+        "category": "Storage",
+        "unit_price_cents": 5335,
+        "unit_of_measure": "EA"
+    },
+    {
+        "product_id": "PRD-100",
+        "sku": "SKU-00100",
+        "product_name": "Orion Notebook",
+        "category": "Office Supplies",
+        "unit_price_cents": 4777,
+        "unit_of_measure": "EA"
+    }
+]

@@ -101,3 +101,80 @@ python -m scripts.validate_samples
 ## Project Goals
 
 This project explores the practical application of artificial intelligence, natural language processing, backend engineering, database systems, and software testing to a real-world financial operations problem.
+
+## Synthetic Dataset Generation
+
+ReconFlow includes a reproducible synthetic data generation pipeline designed to simulate real-world accounts payable transactions and reconciliation exceptions.
+
+### Dataset Overview
+
+| Entity | Records |
+|---|---:|
+| Suppliers | 20 |
+| Products | 100 |
+| Purchase Orders | 300 |
+| Goods Receipts | 270 |
+| Invoices | 330 |
+| Ground-Truth Labels | 300 |
+
+### Reconciliation Scenarios
+
+| Scenario | Count | Distribution |
+|---|---:|---:|
+| Valid Transactions | 120 | 40% |
+| Quantity Mismatch | 45 | 15% |
+| Price Mismatch | 45 | 15% |
+| Missing Receipt | 30 | 10% |
+| Duplicate Invoice | 30 | 10% |
+| Unmatched Product | 30 | 10% |
+
+### Product Description Variations
+
+To simulate inconsistent product descriptions across business documents, the generator introduces:
+
+- Abbreviations
+- Synonym replacements
+- Case variations
+- Word reordering
+- Formatting inconsistencies
+- Minor spelling errors
+
+Approximately 40% of invoice line-item descriptions are modified while preserving their underlying product identities and financial information.
+
+### Generate Dataset
+
+From the project root:
+
+```bash
+python -m scripts.generate_data
+```
+
+Generated transaction documents are stored in `data/synthetic/`, while expected reconciliation results and canonical product mappings are stored separately in `data/ground_truth/`.
+
+The generator uses a fixed random seed to ensure reproducibility.
+
+### Automated Testing
+
+```bash
+python -m pytest -v
+```
+
+Dataset tests cover:
+
+- Document counts and scenario distribution
+- Unique identifiers
+- Referential integrity
+- Financial calculations
+- Discrepancy correctness
+- Product description variations
+- Ground-truth mappings
+- Dataset reproducibility
+- JSON schema validation
+
+### Current Limitations
+
+- Transactions use a simplified purchase order lifecycle.
+- Each scenario contains at most one intentional discrepancy type.
+- Partial deliveries, taxes and discounts are not yet modeled.
+- Description variations are synthetically generated rather than extracted from real documents.
+- Canonical identifiers and synthetic naming patterns must be excluded where appropriate during AI matching evaluation to prevent data leakage.

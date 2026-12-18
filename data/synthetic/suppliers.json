@@ -1,0 +1,122 @@
+[
+    {
+        "supplier_id": "SUP-001",
+        "supplier_name": "Orion Technologies",
+        "email": "sales@oriontechnologies.example",
+        "address": "303 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-002",
+        "supplier_name": "Global Distributors",
+        "email": "sales@globaldistributors.example",
+        "address": "833 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-003",
+        "supplier_name": "Vertex Solutions",
+        "email": "sales@vertexsolutions.example",
+        "address": "765 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-004",
+        "supplier_name": "Metro Distributors",
+        "email": "sales@metrodistributors.example",
+        "address": "818 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-005",
+        "supplier_name": "Nova Supplies",
+        "email": "sales@novasupplies.example",
+        "address": "658 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-006",
+        "supplier_name": "Nova Technologies",
+        "email": "sales@novatechnologies.example",
+        "address": "529 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-007",
+        "supplier_name": "Prime Wholesale",
+        "email": "sales@primewholesale.example",
+        "address": "325 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-008",
+        "supplier_name": "Global Systems",
+        "email": "sales@globalsystems.example",
+        "address": "559 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-009",
+        "supplier_name": "Global Solutions",
+        "email": "sales@globalsolutions.example",
+        "address": "703 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-010",
+        "supplier_name": "Orion Trading",
+        "email": "sales@oriontrading.example",
+        "address": "384 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-011",
+        "supplier_name": "Pacific Enterprises",
+        "email": "sales@pacificenterprises.example",
+        "address": "928 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-012",
+        "supplier_name": "Global Technologies",
+        "email": "sales@globaltechnologies.example",
+        "address": "990 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-013",
+        "supplier_name": "Apex Supplies",
+        "email": "sales@apexsupplies.example",
+        "address": "106 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-014",
+        "supplier_name": "Summit Distributors",
+        "email": "sales@summitdistributors.example",
+        "address": "877 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-015",
+        "supplier_name": "Vertex Distributors",
+        "email": "sales@vertexdistributors.example",
+        "address": "925 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-016",
+        "supplier_name": "Prime Systems",
+        "email": "sales@primesystems.example",
+        "address": "263 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-017",
+        "supplier_name": "Prime Enterprises",
+        "email": "sales@primeenterprises.example",
+        "address": "814 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-018",
+        "supplier_name": "Pacific Distributors",
+        "email": "sales@pacificdistributors.example",
+        "address": "532 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-019",
+        "supplier_name": "Apex Systems",
+        "email": "sales@apexsystems.example",
+        "address": "448 Industrial Drive"
+    },
+    {
+        "supplier_id": "SUP-020",
+        "supplier_name": "Apex Technologies",
+        "email": "sales@apextechnologies.example",
+        "address": "384 Industrial Drive"
+    }
+]
