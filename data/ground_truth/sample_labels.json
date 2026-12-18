@@ -1,0 +1,21 @@
+{
+    "INV-REC-001": {
+        "expected_status": "MATCHED",
+        "expected_exceptions": [],
+        "disputed_amount_cents": 0
+    },
+    "INV-REC-002": {
+        "expected_status": "EXCEPTION",
+        "expected_exceptions": [
+            "QUANTITY_MISMATCH"
+        ],
+        "disputed_amount_cents": 25000
+    },
+    "INV-REC-003": {
+        "expected_status": "EXCEPTION",
+        "expected_exceptions": [
+            "PRICE_MISMATCH"
+        ],
+        "disputed_amount_cents": 25000
+    }
+}

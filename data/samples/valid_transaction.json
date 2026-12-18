@@ -1,0 +1,107 @@
+{
+    "supplier": {
+        "supplier_id": "SUP-001",
+        "supplier_name": "OfficeSupply Co.",
+        "email": "sales@example.com",
+        "address": "Phoenix, Arizona"
+    },
+    "products": [
+        {
+            "product_id": "P-001",
+            "sku": "KB-001",
+            "product_name": "Wireless Keyboard",
+            "category": "Electronics",
+            "unit_price_cents": 2500,
+            "unit_of_measure": "EA"
+        },
+        {
+            "product_id": "P-002",
+            "sku": "MS-001",
+            "product_name": "Wireless Mouse",
+            "category": "Electronics",
+            "unit_price_cents": 1500,
+            "unit_of_measure": "EA"
+        }
+    ],
+    "purchase_order": {
+        "po_id": "PO-1001",
+        "supplier_id": "SUP-001",
+        "order_date": "2026-12-01",
+        "currency": "USD",
+        "total_amount_cents": 170000,
+        "items": [
+            {
+                "po_item_id": "POI-1-001",
+                "product_id": "P-001",
+                "description": "Wireless Keyboard",
+                "quantity_ordered": 50,
+                "unit_price_cents": 2500,
+                "unit_of_measure": "EA",
+                "line_total_cents": 125000
+            },
+            {
+                "po_item_id": "POI-1-002",
+                "product_id": "P-002",
+                "description": "Wireless Mouse",
+                "quantity_ordered": 30,
+                "unit_price_cents": 1500,
+                "unit_of_measure": "EA",
+                "line_total_cents": 45000
+            }
+        ]
+    },
+    "goods_receipts": [
+        {
+            "receipt_id": "GRN-2001",
+            "po_id": "PO-1001",
+            "receipt_date": "2026-12-05",
+            "items": [
+                {
+                    "receipt_item_id": "GRI-1-001",
+                    "product_id": "P-001",
+                    "description": "Wireless Keyboard",
+                    "quantity_received": 50,
+                    "unit_of_measure": "EA"
+                },
+                {
+                    "receipt_item_id": "GRI-1-002",
+                    "product_id": "P-002",
+                    "description": "Wireless Mouse",
+                    "quantity_received": 30,
+                    "unit_of_measure": "EA"
+                }
+            ]
+        }
+    ],
+    "invoices": [
+        {
+            "invoice_id": "INV-REC-001",
+            "invoice_number": "INV-3001",
+            "po_id": "PO-1001",
+            "supplier_id": "SUP-001",
+            "invoice_date": "2026-12-07",
+            "currency": "USD",
+            "total_amount_cents": 170000,
+            "items": [
+                {
+                    "invoice_item_id": "INI-1-001",
+                    "product_id": "P-001",
+                    "description": "Wireless Keyboard",
+                    "quantity_billed": 50,
+                    "unit_price_cents": 2500,
+                    "unit_of_measure": "EA",
+                    "line_total_cents": 125000
+                },
+                {
+                    "invoice_item_id": "INI-1-002",
+                    "product_id": "P-002",
+                    "description": "Wireless Mouse",
+                    "quantity_billed": 30,
+                    "unit_price_cents": 1500,
+                    "unit_of_measure": "EA",
+                    "line_total_cents": 45000
+                }
+            ]
+        }
+    ]
+}
