@@ -178,3 +178,44 @@ Dataset tests cover:
 - Partial deliveries, taxes and discounts are not yet modeled.
 - Description variations are synthetically generated rather than extracted from real documents.
 - Canonical identifiers and synthetic naming patterns must be excluded where appropriate during AI matching evaluation to prevent data leakage.
+
+## Database and Persistence Layer
+
+ReconFlow uses SQLite as its relational database to store suppliers, products, purchase orders, goods receipts and invoices.
+
+### Database Features
+
+- Eight relational tables with primary and foreign key constraints.
+- Separate document headers and line items.
+- Integer-based monetary storage to prevent floating-point precision errors.
+- Transaction-based data ingestion with automatic rollback.
+- Parameterized SQL queries.
+- Indexed columns for efficient document retrieval.
+- Support for missing product IDs and duplicate invoice numbers.
+- Pydantic-based validation during insertion and retrieval.
+
+### Initialize the Database
+
+```bash
+python -m app.database.connection
+```
+
+### Import Synthetic Data
+
+```bash
+python -m scripts.import_data
+```
+
+### Run Database Tests
+
+```bash
+python -m pytest tests/test_database.py -v
+```
+
+### Run All Tests
+
+```bash
+python -m pytest tests/ -v
+```
+
+The generated SQLite database is excluded from version control and can be recreated using the database initialization and data import scripts.

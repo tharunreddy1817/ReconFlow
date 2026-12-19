@@ -425,3 +425,54 @@ A detailed development handoff will be prepared at the end of Day 3, including t
 - Detect and classify discrepancies.
 - Evaluate reconciliation results against ground truth.
 - Implement automated reconciliation tests.
+
+## Day 3 — Database and Persistence Layer
+
+**Date:** December 18, 2026
+
+**Status:** Completed
+
+### Tasks Completed
+
+- [x] 3.1 — Designed relational database architecture.
+- [x] 3.2 — Created eight SQL tables, constraints and seven custom indexes.
+- [x] 3.3 — Implemented database connection and initialization.
+- [x] 3.4 — Implemented database insertion functions.
+- [x] 3.5 — Imported synthetic transaction datasets into SQLite.
+- [x] 3.6 — Implemented retrieval functions, SQL joins and transaction bundles.
+- [x] 3.7 — Implemented 19 automated database tests.
+- [x] 3.8 — Updated documentation and version control.
+
+### Deliverables
+
+- `app/database/schema.sql`
+- `app/database/connection.py`
+- `app/database/repository.py`
+- `scripts/import_data.py`
+- `scripts/test_repository.py`
+- `scripts/test_retrieval.py`
+- `tests/test_database.py`
+- `data/reconflow.db` (generated locally)
+
+### Concepts Learned
+
+- Relational database design
+- Primary and foreign keys
+- SQL constraints and indexes
+- Database transactions and rollback
+- Parameterized SQL queries
+- Data ingestion and persistence
+- SQL joins and aggregation
+- Pytest fixtures and integration testing
+
+### Technical Decisions
+
+- Used Python's built-in SQLite library without an ORM.
+- Stored monetary values as integer cents.
+- Preserved duplicate invoice numbers for discrepancy detection.
+- Excluded ground truth labels from the operational database.
+- Used in-memory databases for isolated automated testing.
+
+### Next Milestone
+
+Day 4 — Core three-way reconciliation engine, deterministic matching and discrepancy detection.
