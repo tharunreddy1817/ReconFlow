@@ -383,3 +383,47 @@ python -m pytest tests/test_document_processing.py -v
 
 OCR models are downloaded automatically during the first OCR execution. The current implementation uses lightweight PP-OCRv5 mobile models with CPU inference.
 
+### Structured Information Extraction
+
+ReconFlow converts native and scanned financial documents into validated transaction records using a modular information extraction pipeline.
+
+- Weighted document type classification.
+- Regular expression-based header extraction.
+- Native PDF and OCR table reconstruction.
+- Wrapped-description handling.
+- Integer-based monetary representation.
+- Pydantic transaction validation.
+- Stage-specific error reporting.
+- Batch document processing.
+- Extraction accuracy evaluation.
+
+### Document Processing
+
+Process a financial document:
+
+```bash
+python -m scripts.process_document data/documents/native/INV-00001.pdf
+```
+
+Evaluate document extraction performance:
+
+```bash
+python -m scripts.evaluate_extraction
+```
+
+### Extraction Performance — Native PDF Baseline
+
+| Metric | Result |
+|---|---:|
+| Documents evaluated | 900 |
+| Classification accuracy | 100.00% |
+| Header field accuracy | 100.00% |
+| Line-item field accuracy | 99.43% |
+| Conversion success rate | 99.78% |
+| Strict document accuracy | 96.00% |
+| Average processing time | 9.7 ms |
+
+Results are measured using generated synthetic financial documents.
+
+See [Information Extraction Documentation](docs/information_extraction.md) for implementation details, evaluation methodology and current limitations.
+

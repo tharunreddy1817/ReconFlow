@@ -703,3 +703,84 @@ The benchmark was performed on a single high-quality scanned image using CPU inf
 ### Next Steps
 
 Day 6 will focus on structured information extraction, including document classification, header field extraction, line-item extraction and conversion into existing business entity schemas.
+
+## Day 6 — Structured Information Extraction
+
+**Status:** Completed
+
+### Objective
+
+Convert unstructured financial document text into validated transaction objects compatible with the existing three-way reconciliation engine.
+
+### Completed Tasks
+
+- [x] Designed modular information extraction architecture.
+- [x] Implemented text normalization.
+- [x] Implemented weighted document classification.
+- [x] Implemented document header extraction.
+- [x] Implemented native PDF line-item extraction.
+- [x] Implemented OCR table cell reconstruction.
+- [x] Added wrapped-description handling.
+- [x] Implemented deterministic line-item ID generation.
+- [x] Integrated Pydantic transaction validation.
+- [x] Implemented extraction accuracy evaluation.
+- [x] Added strict and whitespace-normalized accuracy metrics.
+- [x] Implemented end-to-end document processing pipeline.
+- [x] Implemented sequential batch processing.
+- [x] Added stage-specific error handling.
+- [x] Implemented command-line processing and JSON export.
+- [x] Added unit, regression and integration tests.
+
+### New Modules
+
+- app/information_extraction/normalizer.py
+- app/information_extraction/classifier.py
+- app/information_extraction/header_extractor.py
+- app/information_extraction/line_item_extractor.py
+- app/information_extraction/converter.py
+- app/information_extraction/pipeline.py
+- app/schemas/information_extraction.py
+
+### New Scripts
+
+- scripts/evaluate_extraction.py
+- scripts/process_document.py
+
+### New Tests
+
+- tests/test_classifier.py
+- tests/test_header_extractor.py
+- tests/test_line_item_extractor.py
+- tests/test_converter.py
+- tests/test_extraction_pipeline.py
+
+### Results
+
+- Evaluated 900 native financial documents.
+- Achieved 100% document classification accuracy in the native baseline.
+- Achieved 100% header field accuracy in the native baseline.
+- Achieved 99.43% line-item field accuracy in the native baseline.
+- Achieved 99.78% conversion success in the native baseline.
+- Identified and addressed wrapped-description and OCR table reconstruction limitations.
+- Implemented a reusable pipeline supporting structured document conversion and failure reporting.
+
+### Key Concepts Applied
+
+- Natural language processing.
+- Regular expressions.
+- Rule-based document classification.
+- Information extraction.
+- OCR post-processing.
+- Table reconstruction.
+- Data normalization.
+- Schema validation.
+- Performance evaluation.
+- Regression testing.
+- Error isolation.
+- Modular software architecture.
+
+### Next Milestone
+
+Day 7 — Fuzzy and Semantic Product Matching
+
+Implement intelligent product matching across purchase orders, goods receipts and invoices when product identifiers are unavailable or descriptions differ.

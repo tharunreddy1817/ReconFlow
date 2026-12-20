@@ -37,3 +37,9 @@ data/documents/scanned/manifest.json
 # OCR model caches
 .paddleocr/
 .paddlex/
+
+# Generated financial documents
+data/documents/
+
+# Generated evaluation outputs
+data/results/
