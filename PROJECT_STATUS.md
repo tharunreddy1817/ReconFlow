@@ -639,3 +639,67 @@ Test coverage includes:
 - Implement OCR-based text extraction.
 - Implement document extraction routing.
 - Test and document the extraction pipeline.
+
+## Day 5 — Document Processing and OCR
+
+**Status:** Completed
+
+### Objectives
+
+Implement a document processing pipeline capable of extracting text from native PDFs, scanned PDFs and image-based business documents.
+
+### Tasks Completed
+
+- [x] 5.1 — Set up document processing environment and dependencies.
+- [x] 5.2 — Generate native PDF documents from synthetic transactions.
+- [x] 5.3 — Generate scanned documents with multiple image quality levels.
+- [x] 5.4 — Implement native PDF text extraction using PyMuPDF.
+- [x] 5.5 — Implement OCR extraction using PaddleOCR.
+- [x] 5.6 — Implement automatic page-level extraction routing.
+- [x] 5.7 — Validate, document and version the implementation.
+
+### Features Implemented
+
+- Synthetic purchase order, goods receipt and invoice PDF generation.
+- High, medium and low-quality scanned document simulation.
+- Native PDF text extraction.
+- Image and scanned PDF OCR extraction.
+- OCR confidence scores and text bounding boxes.
+- Automatic native, OCR and mixed-document routing.
+- Standardized Pydantic extraction schemas.
+- Input validation and native text fallback.
+- Automated document processing tests.
+
+### Technical Challenges Resolved
+
+- Encountered a PaddlePaddle oneDNN inference compatibility error.
+- Bypassed the error by disabling MKLDNN acceleration.
+- Replaced default medium OCR models with lightweight PP-OCRv5 mobile models.
+- Implemented cached OCR model initialization.
+- Verified PaddlePaddle CPU execution and dependency compatibility.
+
+### OCR Performance Benchmark
+
+| Run | Execution Time | Confidence |
+|---|---:|---:|
+| Cold start | 33.62 seconds | 99.02% |
+| Warm run 1 | 27.24 seconds | 99.02% |
+| Warm run 2 | 27.76 seconds | 99.02% |
+| Average | 29.54 seconds | 99.02% |
+
+Average warm inference time: 27.50 seconds.
+
+The benchmark was performed on a single high-quality scanned image using CPU inference. Confidence scores represent model confidence rather than measured extraction accuracy.
+
+### Current Limitations
+
+- CPU-based OCR inference is relatively slow.
+- Native text detection uses a character-count heuristic.
+- OCR confidence has not been calibrated against extraction accuracy.
+- Complex table reconstruction is not implemented.
+- Extracted text has not yet been converted into structured business entities.
+- Empty OCR results do not explicitly record a failure reason.
+
+### Next Steps
+
+Day 6 will focus on structured information extraction, including document classification, header field extraction, line-item extraction and conversion into existing business entity schemas.

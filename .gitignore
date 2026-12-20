@@ -26,3 +26,14 @@ htmlcov/
 *.db-journal
 *.db-wal
 *.db-shm
+
+# Generated document datasets
+data/documents/native/*.pdf
+data/documents/scanned/**/*.pdf
+data/documents/scanned/**/*.png
+data/documents/scanned/**/*.jpg
+data/documents/scanned/manifest.json
+
+# OCR model caches
+.paddleocr/
+.paddlex/

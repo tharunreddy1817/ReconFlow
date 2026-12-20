@@ -78,7 +78,7 @@ ReconFlow is currently under active development.
 - [x] Synthetic dataset generation
 - [x] SQLite database integration
 - [x] Deterministic reconciliation engine
-- [ ] OCR and document extraction
+- [x] OCR and document extraction
 - [ ] Fuzzy and semantic product matching
 - [ ] FastAPI backend
 - [ ] AI investigation agent
@@ -322,4 +322,64 @@ do not establish real-world generalization.
 - No OCR, semantic matching or LLM investigation is currently
   implemented.
 - No autonomous invoice approval or payment execution.
+
+## Document Processing
+
+ReconFlow supports automatic text extraction from native PDFs, scanned PDFs and image-based business documents.
+
+### Supported Formats
+
+- PDF
+- PNG
+- JPG / JPEG
+- TIFF
+- BMP
+
+### Extraction Pipeline
+
+1. Validate the input document.
+2. Detect the document format.
+3. Extract native PDF text when available.
+4. Apply OCR to scanned pages and images.
+5. Combine page-level extraction results.
+6. Return standardized extraction objects with text, metadata and OCR confidence scores.
+
+### Technologies
+
+| Technology | Purpose |
+|---|---|
+| ReportLab | Synthetic PDF generation |
+| PyMuPDF | Native text extraction and PDF rendering |
+| Pillow | Image processing |
+| NumPy | Image transformations |
+| PaddleOCR | Optical character recognition |
+| PaddlePaddle | Deep learning inference |
+| Pydantic | Structured output validation |
+
+### Generate Sample Documents
+
+```bash
+python scripts/generate_documents.py
+python scripts/generate_scanned_documents.py
+```
+
+### Extract a Document
+
+```python
+from app.document_processing import extract_document
+
+result = extract_document("path/to/document.pdf")
+
+print(result.full_text)
+print(result.extraction_method)
+print(result.confidence)
+```
+
+### Run Document Processing Tests
+
+```bash
+python -m pytest tests/test_document_processing.py -v
+```
+
+OCR models are downloaded automatically during the first OCR execution. The current implementation uses lightweight PP-OCRv5 mobile models with CPU inference.
 
