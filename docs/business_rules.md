@@ -496,3 +496,119 @@ This ensures that reconciliation decisions remain explainable and traceable.
 - Human review dashboard pending.
 
 The business rules will be refined as the system is implemented and tested against synthetic transaction data.
+
+---
+
+## Day 4 — Implemented Reconciliation Policies
+
+### Exact Product Matching
+
+Invoice and goods receipt items are matched against purchase
+order items using exact product IDs.
+
+A missing identifier or an identifier without an authorized
+PO match produces an unmatched result.
+
+Multiple PO items sharing the same product ID produce an
+ambiguous result.
+
+Description-based, fuzzy and semantic matching are deferred
+to later development stages.
+
+### Chronological Reconciliation
+
+Only goods receipts dated on or before the invoice date
+are eligible.
+
+Previous invoices are ordered by invoice date and invoice ID.
+
+Invoice IDs are used as a deterministic tie-breaker when
+multiple invoices have the same date.
+
+### Cumulative Quantity Allocation
+
+Maximum supported quantity:
+
+    min(quantity_ordered, quantity_received)
+
+Available quantity:
+
+    max(0, maximum_supported - previously_billed)
+
+Supported current quantity:
+
+    min(current_billed, available_quantity)
+
+Unsupported current quantity:
+
+    current_billed - supported_current_quantity
+
+Repeated product lines within the same invoice consume
+available quantities cumulatively.
+
+### Duplicate Invoice Handling
+
+A suspected duplicate is identified using:
+
+    supplier_id + invoice_number
+
+All records belonging to a suspected duplicate group
+are flagged.
+
+No record is automatically designated as the legitimate
+original invoice.
+
+Unresolved duplicate records are excluded from previous
+billing calculations, and the affected billing history
+requires human review.
+
+### Financial Discrepancy Calculation
+
+Quantity dispute:
+
+    unsupported_quantity * invoice_unit_price
+
+Non-overlapping price dispute:
+
+    supported_quantity *
+    max(0, invoice_unit_price - po_unit_price)
+
+Total line dispute:
+
+    quantity_dispute + non_overlapping_price_dispute
+
+Signed price differences are preserved separately.
+
+Underbilling does not offset unrelated disputed amounts.
+
+Missing receipts and suspected duplicate invoices can
+trigger full-invoice withholding.
+
+Unmatched or ambiguous products trigger withholding of
+the affected line value.
+
+Unreliable financial information produces an unknown
+disputed amount rather than zero.
+
+### Reconciliation Status Priority
+
+1. REVIEW_REQUIRED — validation issues exist.
+2. EXCEPTION — business exceptions exist.
+3. MATCHED — no validation issues or exceptions exist.
+
+All reconciliation results initially have a PENDING
+human review status.
+
+A MATCHED result does not authorize payment.
+
+### Financial Reporting
+
+Disputed amounts represent amounts requiring review or
+potential withholding.
+
+They do not represent confirmed financial losses or
+actual savings.
+
+Aggregate amounts may contain overlapping exposure
+from suspected duplicate groups.
+

@@ -347,3 +347,81 @@ def get_duplicate_invoice_numbers(conn):
 
     return [dict(row) for row in rows]
 
+def get_invoice(
+    conn: sqlite3.Connection,
+    invoice_id: str
+) -> Invoice | None:
+
+    row = conn.execute(
+        """
+        SELECT po_id
+        FROM invoices
+        WHERE invoice_id = ?
+        """,
+        (invoice_id,)
+    ).fetchone()
+
+    if row is None:
+        return None
+
+    invoices = get_invoices_by_po(
+        conn,
+        row["po_id"]
+    )
+
+    return next(
+        (
+            invoice
+            for invoice in invoices
+            if invoice.invoice_id == invoice_id
+        ),
+        None
+    )
+
+
+def get_invoices_by_supplier_number(
+    conn: sqlite3.Connection,
+    supplier_id: str,
+    invoice_number: str
+) -> list[Invoice]:
+
+    rows = conn.execute(
+        """
+        SELECT invoice_id
+        FROM invoices
+        WHERE supplier_id = ?
+        AND invoice_number = ?
+        ORDER BY invoice_date, invoice_id
+        """,
+        (supplier_id, invoice_number)
+    ).fetchall()
+
+    invoices = []
+
+    for row in rows:
+
+        invoice = get_invoice(
+            conn,
+            row["invoice_id"]
+        )
+
+        if invoice is not None:
+            invoices.append(invoice)
+
+    return invoices
+
+
+def get_all_invoice_ids(
+    conn: sqlite3.Connection
+) -> list[str]:
+
+    rows = conn.execute(
+        """
+        SELECT invoice_id
+        FROM invoices
+        ORDER BY invoice_date, invoice_id
+        """
+    ).fetchall()
+
+    return [row["invoice_id"] for row in rows]
+

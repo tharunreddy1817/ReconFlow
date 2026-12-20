@@ -473,6 +473,169 @@ A detailed development handoff will be prepared at the end of Day 3, including t
 - Excluded ground truth labels from the operational database.
 - Used in-memory databases for isolated automated testing.
 
-### Next Milestone
+---
 
-Day 4 — Core three-way reconciliation engine, deterministic matching and discrepancy detection.
+# Day 4 — Deterministic Reconciliation Engine
+
+Date: December 19, 2026
+Implementation Status: Completed
+Git Verification: Pending
+
+## Completed Tasks
+
+- [x] 4.1 Review existing data and database interfaces
+- [x] 4.2 Design reconciliation output schemas
+- [x] 4.3 Implement exact product matching
+- [x] 4.4 Implement discrepancy detection rules
+- [x] 4.5 Implement financial discrepancy calculations
+- [x] 4.6 Integrate the reconciliation engine
+- [x] 4.7 Automated testing and ground-truth evaluation
+- [x] 4.8 Update project documentation
+
+## Files Created
+
+- app/schemas/reconciliation.py
+- app/reconciliation/__init__.py
+- app/reconciliation/matcher.py
+- app/reconciliation/rules.py
+- app/reconciliation/calculations.py
+- app/reconciliation/engine.py
+- scripts/run_reconciliation.py
+- scripts/evaluate_reconciliation.py
+- tests/test_reconciliation.py
+- docs/evaluation_baseline.md
+
+## Files Modified
+
+- app/database/repository.py
+- README.md
+- PROJECT_STATUS.md
+- docs/business_rules.md
+
+## Dependencies
+
+No new external dependencies installed.
+
+## Implementation Decisions
+
+- Reconciliation results are generated per invoice.
+- Exact product ID matching is restricted to authorized
+  purchase order items.
+- Multiple matching PO items produce an ambiguous result.
+- Multiple goods receipts are aggregated.
+- Only receipts dated on or before the invoice date are
+  considered.
+- Previous billing is calculated chronologically.
+- Invoice IDs break ties between invoices with the same date.
+- Repeated product lines consume cumulative available
+  quantities.
+- Duplicate detection uses supplier ID and invoice number.
+- Suspected duplicates are preserved for human review.
+- Unresolved duplicate history prevents reliable financial
+  calculations.
+- Financial calculations use integer cents.
+- Overlapping quantity and price discrepancies are not
+  counted twice.
+- Missing receipts and suspected duplicates can trigger
+  full-invoice withholding.
+- Validation issues take priority over exception status.
+- All reconciliation results remain pending human review.
+
+## Verified Reconciliation Results
+
+Total invoices processed: 330
+
+Status distribution:
+
+- MATCHED: 120
+- EXCEPTION: 180
+- REVIEW_REQUIRED: 30
+
+Exception occurrences:
+
+- QUANTITY_MISMATCH: 45
+- PRICE_MISMATCH: 45
+- MISSING_RECEIPT: 30
+- DUPLICATE_INVOICE: 60
+- UNMATCHED_PRODUCT: 30
+
+Financial results:
+
+- Aggregate known disputed amount: $1,121,867.41
+- Invoices with unknown financial impact: 30
+
+Validation issues:
+
+- Unresolved duplicate invoice history: 30
+
+All reconciliation invariants passed.
+
+## Automated Testing
+
+- Existing tests: 42
+- New reconciliation tests: 32
+- Total tests passed: 74
+- Failed tests: 0
+- Execution time: 1.50 seconds
+
+Test coverage includes:
+
+- Valid transactions
+- All five primary exception categories
+- Partial deliveries
+- Multiple receipts
+- Cumulative overbilling
+- Simultaneous quantity and price discrepancies
+- Underbilling
+- Missing product IDs
+- Ambiguous product matches
+- Invalid invoice totals
+- Incompatible units
+- Missing invoice records
+- Future receipt exclusion
+- Repeated invoice product lines
+
+## Ground-Truth Evaluation
+
+- Total PO scenarios: 300
+- Correct exception sets: 300
+- Exception exact-set accuracy: 100%
+- Reconciliation status accuracy: 100%
+- Micro precision: 100%
+- Micro recall: 100%
+- Micro F1-score: 1.00
+- Macro F1-score: 1.00
+- Total labelled product mappings: 972
+- Correct product mappings: 942
+- Incorrect product mappings: 30
+- Product mapping accuracy: 96.91%
+- Missing prediction records: 0
+- Unlabelled prediction items: 0
+
+## Known Limitations
+
+- Exact-ID matching cannot recover missing identifiers.
+- Product identification and PO authorization metrics
+  are currently combined.
+- The 30 incorrect product mappings require further
+  investigation.
+- Evaluation uses controlled synthetic development data.
+- Financial amounts have not been independently evaluated
+  against every ground-truth discrepancy.
+- Aggregate disputed amounts are not confirmed financial
+  losses or savings.
+- Duplicate groups may overlap in aggregate financial
+  reporting.
+- Batch processing currently stops on unexpected errors.
+- Same-day invoice ordering uses a deterministic ID
+  tie-breaker rather than actual ingestion timestamps.
+
+## Next Steps — Day 5
+
+- Evaluate PDF and OCR library compatibility.
+- Generate purchase order, goods receipt and invoice PDFs.
+- Generate scanned document variants.
+- Implement native PDF text extraction.
+- Implement OCR-based text extraction.
+- Implement document extraction routing.
+- Test and document the extraction pipeline.

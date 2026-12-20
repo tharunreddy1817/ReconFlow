@@ -75,9 +75,9 @@ ReconFlow is currently under active development.
 - [x] Entity schemas and data validation
 - [x] Reconciliation business rules
 - [x] Sample transaction generation
-- [ ] Synthetic dataset generation
-- [ ] SQLite database integration
-- [ ] Deterministic reconciliation engine
+- [x] Synthetic dataset generation
+- [x] SQLite database integration
+- [x] Deterministic reconciliation engine
 - [ ] OCR and document extraction
 - [ ] Fuzzy and semantic product matching
 - [ ] FastAPI backend
@@ -219,3 +219,107 @@ python -m pytest tests/ -v
 ```
 
 The generated SQLite database is excluded from version control and can be recreated using the database initialization and data import scripts.
+
+### Deterministic Reconciliation Engine
+
+- Three-way matching between purchase orders, goods receipts,
+  and supplier invoices.
+- Exact product ID matching with ambiguity detection.
+- Detection of five primary exception categories:
+  - Quantity mismatch
+  - Price mismatch
+  - Missing receipt
+  - Duplicate invoice
+  - Unmatched product
+- Partial delivery and cumulative billing support.
+- Chronological transaction filtering.
+- Duplicate invoice detection across purchase orders.
+- Invoice arithmetic and unit-of-measure validation.
+- Financial discrepancy calculations without double-counting.
+- Structured reconciliation results with supporting evidence.
+- Human review safeguards.
+- Individual and batch reconciliation through a CLI.
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[Structured Transaction Data] --> B[Pydantic Validation]
+    B --> C[SQLite Database]
+    C --> D[Database Repository]
+    D --> E[Reconciliation Engine]
+    E --> F[Exact Product Matcher]
+    F --> G[Discrepancy Rules]
+    G --> H[Financial Calculations]
+    H --> I[Structured Reconciliation Result]
+    I --> J[Human Review]
+```
+
+## Running Reconciliation
+
+Run reconciliation across all stored invoices:
+
+```bash
+python -m scripts.run_reconciliation
+```
+
+Reconcile an individual invoice:
+
+```bash
+python -m scripts.run_reconciliation --invoice-id INV-00223
+```
+
+Run the deterministic baseline evaluation:
+
+```bash
+python -m scripts.evaluate_reconciliation
+```
+
+Run the automated test suite:
+
+```bash
+python -m pytest tests -q
+```
+
+## Deterministic Reconciliation Baseline
+
+The initial reconciliation engine was evaluated using a
+controlled synthetic development dataset.
+
+| Metric | Result |
+|---|---:|
+| Purchase order scenarios | 300 |
+| Invoices processed | 330 |
+| Invoice line items | 972 |
+| Exception exact-set accuracy | 100% |
+| Reconciliation status accuracy | 100% |
+| Micro precision | 100% |
+| Micro recall | 100% |
+| Micro F1-score | 1.00 |
+| Macro F1-score | 1.00 |
+| Canonical product mapping accuracy | 96.91% |
+| Automated tests passed | 74/74 |
+
+These results establish a deterministic baseline for future
+OCR, fuzzy matching, semantic matching and AI investigation
+capabilities.
+
+The results are based on synthetic development data and
+do not establish real-world generalization.
+
+## Current Limitations
+
+- Supports structured transaction data only.
+- Product matching currently relies on exact product IDs.
+- Missing or ambiguous product IDs require further review.
+- Suspected duplicate invoices require human investigation.
+- Synthetic scenarios primarily contain one intentional
+  discrepancy.
+- Product identification and PO authorization are not yet
+  evaluated separately.
+- Financial discrepancy amounts have not been independently
+  validated across the entire dataset.
+- No OCR, semantic matching or LLM investigation is currently
+  implemented.
+- No autonomous invoice approval or payment execution.
+
