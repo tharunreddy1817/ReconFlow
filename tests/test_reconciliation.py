@@ -5,6 +5,19 @@ from pathlib import Path
 
 from app.database.connection import get_connection
 
+import numpy as np
+import pytest
+
+from datetime import timedelta
+
+from app.reconciliation.product_resolver import (
+    PurchaseOrderProductResolver,
+)
+
+from app.reconciliation.engine import reconcile_invoice
+
+from app.matching.models import MatchStatus
+
 from app.database.repository import (
     insert_supplier,
     insert_product,
@@ -56,6 +69,21 @@ from app.reconciliation.calculations import (
 from app.reconciliation.engine import (
     reconcile_invoice,
     reconcile_all_invoices
+)
+
+from app.matching.config import (
+    MatchingConfig,
+    MatchingStrategy,
+)
+
+from app.matching.config import (
+    MatchingConfig,
+    MatchingStrategy,
+    load_production_matching_config,
+)
+
+from app.reconciliation.engine import (
+    reconcile_all_invoices,
 )
 
 @pytest.fixture
@@ -437,9 +465,32 @@ def test_missing_product_id(conn, transaction):
         transaction["receipt"]
     )
 
-    assert ExceptionType.UNMATCHED_PRODUCT in exception_types(result)
+    assert result.status == ReconciliationStatus.MATCHED
 
-    assert result.matched_items[0].matching_status == MatchingStatus.UNMATCHED
+    assert exception_types(result) == set()
+
+    assert result.total_disputed_amount_cents == 0
+
+    assert len(result.matched_items) == 1
+
+    matched_item = result.matched_items[0]
+
+    assert matched_item.matching_status == MatchingStatus.MATCHED
+
+    assert matched_item.matching_method == "EXACT_DESCRIPTION"
+
+    assert matched_item.matching_confidence == 1.0
+
+    assert matched_item.original_product_id is None
+
+    assert (
+        matched_item.product_id
+        == transaction["product"].product_id
+    )
+
+    assert matched_item.supported_quantity == 100
+
+    assert matched_item.unsupported_quantity == 0
 
 def test_invalid_invoice_total(conn, transaction):
 
@@ -798,4 +849,859 @@ def test_exact_matching_failure(
 
     assert status == MatchingStatus.UNMATCHED
     assert item is None
+
+class IntegrationEmbeddingModel:
+
+    def __init__(self):
+
+        self.encode_calls = 0
+
+        self.vectors = {
+            "test product": [1.0, 0.0, 0.0],
+            "test prodct": [0.99, 0.01, 0.0],
+            "tset product": [0.98, 0.02, 0.0],
+            "unauthorized product": [0.0, 1.0, 0.0],
+            "industrial water pump": [-1.0, 0.0, 0.0],
+        }
+
+    def encode(
+        self,
+        sentences,
+        *,
+        normalize_embeddings=True,
+        convert_to_numpy=True,
+        show_progress_bar=False,
+    ):
+
+        self.encode_calls += 1
+
+        embeddings = np.asarray(
+            [
+                self.vectors.get(
+                    sentence.lower(),
+                    [0.0, 0.0, 0.0],
+                )
+                for sentence in sentences
+            ],
+            dtype=np.float32,
+        )
+
+        if normalize_embeddings:
+
+            norms = np.linalg.norm(
+                embeddings,
+                axis=1,
+                keepdims=True,
+            )
+
+            embeddings = embeddings / np.maximum(
+                norms,
+                1e-12,
+            )
+
+        return embeddings
+
+class FailingEmbeddingModel:
+
+    def encode(self, sentences, **kwargs):
+
+        raise RuntimeError(
+            "Simulated embedding model failure"
+        )
+
+def update_invoice_item(invoice, **updates):
+
+    item = invoice.items[0].model_copy(
+        update=updates
+    )
+
+    return invoice.model_copy(
+        update={"items": [item]}
+    )
+
+
+def update_receipt_item(receipt, **updates):
+
+    item = receipt.items[0].model_copy(
+        update=updates
+    )
+
+    return receipt.model_copy(
+        update={"items": [item]}
+    )
+
+@pytest.fixture
+def integration_model(monkeypatch):
+
+    model = IntegrationEmbeddingModel()
+
+    original_init = PurchaseOrderProductResolver.__init__
+
+    def patched_init(
+        self,
+        purchase_order,
+        model=None,
+        config=None,
+    ):
+
+        original_init(
+            self,
+            purchase_order=purchase_order,
+            model=embedding_model,
+            config=(
+                config
+                if config is not None
+                else MatchingConfig(
+                    strategy=MatchingStrategy.HYBRID
+                )
+            ),
+        )
+
+    embedding_model = model
+
+    monkeypatch.setattr(
+        PurchaseOrderProductResolver,
+        "__init__",
+        patched_init,
+    )
+
+    return embedding_model
+
+def test_hybrid_invoice_typo(
+    conn,
+    transaction,
+    integration_model,
+):
+
+    invoice = update_invoice_item(
+        transaction["invoice"],
+        product_id=None,
+        description="Test Prodct",
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.MATCHED
+
+    assert result.exceptions == []
+
+    assert result.total_disputed_amount_cents == 0
+
+    matched = result.matched_items[0]
+
+    assert matched.matching_status == MatchingStatus.MATCHED
+
+    assert matched.matching_method == "HYBRID"
+
+    assert matched.original_product_id is None
+
+    assert (
+        matched.product_id
+        == transaction["product"].product_id
+    )
+
+    assert matched.matching_confidence is not None
+
+    assert matched.matching_confidence >= 0.85
+
+    assert matched.supported_quantity == 100
+
+    assert matched.unsupported_quantity == 0
+
+    assert integration_model.encode_calls > 0
+
+def test_receipt_missing_product_id(
+    conn,
+    transaction,
+):
+
+    receipt = update_receipt_item(
+        transaction["receipt"],
+        product_id=None,
+    )
+
+    result = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        receipt,
+    )
+
+    assert result.status == ReconciliationStatus.MATCHED
+
+    assert result.exceptions == []
+
+    assert result.total_disputed_amount_cents == 0
+
+    matched = result.matched_items[0]
+
+    assert matched.quantity_received == 100
+
+    assert matched.supported_quantity == 100
+
+    assert (
+        receipt.receipt_id
+        in matched.evidence.receipt_ids
+    )
+
+    assert (
+        receipt.items[0].receipt_item_id
+        in matched.evidence.receipt_item_ids
+    )
+
+def test_hybrid_receipt_typo(
+    conn,
+    transaction,
+    integration_model,
+):
+
+    receipt = update_receipt_item(
+        transaction["receipt"],
+        product_id=None,
+        description="Test Prodct",
+    )
+
+    result = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        receipt,
+    )
+
+    assert result.status == ReconciliationStatus.MATCHED
+
+    assert result.exceptions == []
+
+    matched = result.matched_items[0]
+
+    assert matched.quantity_received == 100
+
+    assert matched.supported_quantity == 100
+
+    assert matched.unsupported_quantity == 0
+
+    assert (
+        receipt.items[0].receipt_item_id
+        in matched.evidence.receipt_item_ids
+    )
+
+    assert integration_model.encode_calls > 0
+
+def create_historical_invoice(
+    invoice,
+    quantity=60,
+    product_id=None,
+    description="Test Product",
+):
+
+    original_item = invoice.items[0]
+
+    line_total = (
+        quantity * original_item.unit_price_cents
+    )
+
+    previous_item = original_item.model_copy(
+        update={
+            "invoice_item_id": "INV-ITEM-HISTORICAL",
+            "product_id": product_id,
+            "description": description,
+            "quantity_billed": quantity,
+            "line_total_cents": line_total,
+        }
+    )
+
+    return invoice.model_copy(
+        update={
+            "invoice_id": "INV-HISTORICAL",
+            "invoice_number": "HISTORICAL-001",
+            "invoice_date": (
+                invoice.invoice_date
+                - timedelta(days=1)
+            ),
+            "items": [previous_item],
+            "total_amount_cents": line_total,
+        }
+    )
+
+def test_historical_invoice_missing_product_id(
+    conn,
+    transaction,
+):
+
+    invoice = transaction["invoice"]
+
+    previous = create_historical_invoice(
+        invoice,
+        quantity=60,
+    )
+
+    insert_invoice(conn, previous)
+
+    current = update_invoice_item(
+        invoice,
+        quantity_billed=40,
+        line_total_cents=100000,
+    )
+
+    current = current.model_copy(
+        update={"total_amount_cents": 100000}
+    )
+
+    result = save_and_reconcile(
+        conn,
+        current,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.MATCHED
+
+    assert result.exceptions == []
+
+    matched = result.matched_items[0]
+
+    assert matched.quantity_received == 100
+
+    assert matched.quantity_previously_billed == 60
+
+    assert matched.supported_quantity == 40
+
+    assert matched.unsupported_quantity == 0
+
+    assert (
+        previous.invoice_id
+        in matched.evidence.invoice_ids
+    )
+
+    assert (
+        previous.items[0].invoice_item_id
+        in matched.evidence.invoice_item_ids
+    )
+
+def test_hybrid_historical_overbilling(
+    conn,
+    transaction,
+    integration_model,
+):
+
+    invoice = transaction["invoice"]
+
+    previous = create_historical_invoice(
+        invoice,
+        quantity=60,
+        description="Test Prodct",
+    )
+
+    insert_invoice(conn, previous)
+
+    current = update_invoice_item(
+        invoice,
+        quantity_billed=70,
+        line_total_cents=175000,
+    )
+
+    current = current.model_copy(
+        update={"total_amount_cents": 175000}
+    )
+
+    result = save_and_reconcile(
+        conn,
+        current,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.EXCEPTION
+
+    assert exception_types(result) == {
+        ExceptionType.QUANTITY_MISMATCH
+    }
+
+    matched = result.matched_items[0]
+
+    assert matched.quantity_received == 100
+
+    assert matched.quantity_previously_billed == 60
+
+    assert matched.supported_quantity == 40
+
+    assert matched.unsupported_quantity == 30
+
+    assert result.total_disputed_amount_cents == 75000
+
+    assert (
+        previous.invoice_id
+        in matched.evidence.invoice_ids
+    )
+
+def test_invoice_conflicting_description(
+    conn,
+    transaction,
+):
+
+    invoice = update_invoice_item(
+        transaction["invoice"],
+        description="Industrial Water Pump",
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert (
+        result.status
+        == ReconciliationStatus.REVIEW_REQUIRED
+    )
+
+    matched = result.matched_items[0]
+
+    assert (
+        matched.matching_status
+        == MatchingStatus.AMBIGUOUS
+    )
+
+    assert matched.po_item_id is None
+
+    assert result.total_disputed_amount_cents is None
+
+    assert result.validation_issues
+
+def test_unresolved_receipt_requires_review(
+    conn,
+    transaction,
+    integration_model,
+):
+
+    receipt = update_receipt_item(
+        transaction["receipt"],
+        product_id=None,
+        description="Industrial Water Pump",
+    )
+
+    result = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        receipt,
+    )
+
+    assert (
+        result.status
+        == ReconciliationStatus.REVIEW_REQUIRED
+    )
+
+    assert any(
+        "Unresolved receipt item" in issue
+        for issue in result.validation_issues
+    )
+
+    assert result.total_disputed_amount_cents is None
+
+    matched = result.matched_items[0]
+
+    assert (
+        receipt.items[0].receipt_item_id
+        not in matched.evidence.receipt_item_ids
+    )
+
+def test_unresolved_history_requires_review(
+    conn,
+    transaction,
+    integration_model,
+):
+
+    previous = create_historical_invoice(
+        transaction["invoice"],
+        quantity=60,
+        description="Industrial Water Pump",
+    )
+
+    insert_invoice(conn, previous)
+
+    result = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        transaction["receipt"],
+    )
+
+    assert (
+        result.status
+        == ReconciliationStatus.REVIEW_REQUIRED
+    )
+
+    assert any(
+        "Unresolved previous invoice item" in issue
+        for issue in result.validation_issues
+    )
+
+    assert result.total_disputed_amount_cents is None
+
+def test_model_failure_requires_review(
+    conn,
+    transaction,
+    monkeypatch,
+):
+
+    original_init = PurchaseOrderProductResolver.__init__
+
+    def patched_init(
+        self,
+        purchase_order,
+        model=None,
+        config=None,
+    ):
+
+        original_init(
+            self,
+            purchase_order=purchase_order,
+            model=FailingEmbeddingModel(),
+            config=MatchingConfig(
+                strategy=MatchingStrategy.HYBRID
+            ),
+        )
+
+    monkeypatch.setattr(
+        PurchaseOrderProductResolver,
+        "__init__",
+        patched_init,
+    )
+
+    invoice = update_invoice_item(
+        transaction["invoice"],
+        product_id=None,
+        description="Test Prodct",
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert (
+        result.status
+        == ReconciliationStatus.REVIEW_REQUIRED
+    )
+
+    matched = result.matched_items[0]
+
+    assert (
+        matched.matching_status
+        == MatchingStatus.AMBIGUOUS
+    )
+
+    assert matched.po_item_id is None
+
+    assert result.total_disputed_amount_cents is None
+
+    assert matched.matching_reason is not None
+    assert "failed" in matched.matching_reason.lower()
+
+def test_resolver_matching_cache(transaction):
+
+    model = IntegrationEmbeddingModel()
+
+    resolver = PurchaseOrderProductResolver(
+        purchase_order=transaction["po"],
+        model=model,
+        config=MatchingConfig(
+            strategy=MatchingStrategy.HYBRID
+        ),
+    )
+
+    first = resolver.resolve(
+        description="Test Prodct",
+        product_id=None,
+        unit_of_measure="EA",
+    )
+
+    calls_after_first = model.encode_calls
+
+    assert calls_after_first > 0
+
+    second = resolver.resolve(
+        description="Test Prodct",
+        product_id=None,
+        unit_of_measure="EA",
+    )
+
+    third = resolver.resolve(
+        description="Test Prodct",
+        product_id=None,
+        unit_of_measure="EA",
+    )
+
+    assert first.status == MatchStatus.MATCHED
+
+    assert first == second
+
+    assert second == third
+
+    assert model.encode_calls == calls_after_first
+
+    assert first is not second
+
+def test_default_fuzzy_invoice_typo(
+    conn,
+    transaction,
+):
+
+    invoice = update_invoice_item(
+        transaction["invoice"],
+        product_id=None,
+        description="Test Prodct",
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.MATCHED
+
+    assert result.exceptions == []
+
+    assert result.total_disputed_amount_cents == 0
+
+    matched = result.matched_items[0]
+
+    assert matched.matching_status == MatchingStatus.MATCHED
+
+    assert matched.matching_method == "FUZZY"
+
+    assert matched.product_id == (
+        transaction["po"].items[0].product_id
+    )
+
+def test_default_fuzzy_does_not_use_embeddings(
+    transaction,
+):
+
+    model = IntegrationEmbeddingModel()
+
+    resolver = PurchaseOrderProductResolver(
+        purchase_order=transaction["po"],
+        model=model,
+    )
+
+    result = resolver.resolve(
+        description="Test Prodct",
+        product_id=None,
+        unit_of_measure="EA",
+    )
+
+    assert result.status.value == "MATCHED"
+
+    assert result.method.value == "FUZZY"
+
+    assert model.encode_calls == 0
+
+def test_default_fuzzy_independent_of_embedding_model(
+    transaction,
+):
+
+    resolver = PurchaseOrderProductResolver(
+        purchase_order=transaction["po"],
+        model=FailingEmbeddingModel(),
+    )
+
+    result = resolver.resolve(
+        description="Test Prodct",
+        product_id=None,
+        unit_of_measure="EA",
+    )
+
+    assert result.status.value == "MATCHED"
+
+    assert result.method.value == "FUZZY"
+
+def test_batch_matching_configuration_propagation(
+    conn,
+    monkeypatch,
+):
+
+    from app.reconciliation import engine
+
+    config = MatchingConfig(
+        strategy=MatchingStrategy.EXACT
+    )
+
+    received = []
+
+    expected_ids = [
+        "TEST-INV-001",
+        "TEST-INV-002",
+    ]
+
+    monkeypatch.setattr(
+        engine,
+        "get_all_invoice_ids",
+        lambda connection: expected_ids,
+    )
+
+    def fake_reconcile_invoice(
+        conn,
+        invoice_id,
+        model=None,
+        matching_config=None,
+    ):
+
+        received.append({
+            "invoice_id": invoice_id,
+            "config": matching_config,
+        })
+
+        return invoice_id
+
+    monkeypatch.setattr(
+        engine,
+        "reconcile_invoice",
+        fake_reconcile_invoice,
+    )
+
+    results = engine.reconcile_all_invoices(
+        conn=conn,
+        matching_config=config,
+    )
+
+    assert results == expected_ids
+
+    assert len(received) == 2
+
+    assert all(
+        record["config"] is config
+        for record in received
+    )
+
+def test_explicit_exact_matching_strategy(transaction):
+
+    purchase_order = transaction["po"]
+
+    resolver = PurchaseOrderProductResolver(
+        purchase_order=purchase_order,
+        config=MatchingConfig(
+            strategy=MatchingStrategy.EXACT
+        ),
+    )
+
+    result = resolver.resolve(
+        description="Test Prodct",
+        product_id=None,
+        unit_of_measure="EA",
+    )
+
+    assert result.status.value == "UNMATCHED"
+
+    assert result.matched_product_id is None
+
+
+def test_production_fuzzy_matching_strategy(transaction):
+
+    purchase_order = transaction["po"]
+
+    resolver = PurchaseOrderProductResolver(
+        purchase_order=purchase_order,
+        config=load_production_matching_config(),
+    )
+
+    result = resolver.resolve(
+        description="Test Prodct",
+        product_id=None,
+        unit_of_measure="EA",
+    )
+
+    assert result.status.value == "MATCHED"
+
+    assert result.method.value == "FUZZY"
+
+    assert result.matched_product_id == (
+        purchase_order.items[0].product_id
+    )
+
+def test_batch_embedding_model_propagation(
+    conn,
+    monkeypatch,
+):
+
+    from app.reconciliation import engine
+
+    embedding_model = IntegrationEmbeddingModel()
+
+    received_models = []
+
+    monkeypatch.setattr(
+        engine,
+        "get_all_invoice_ids",
+        lambda connection: ["INV-TEST-001"],
+    )
+
+    def fake_reconcile_invoice(
+        conn,
+        invoice_id,
+        model=None,
+        matching_config=None,
+    ):
+
+        received_models.append(model)
+
+        return invoice_id
+
+    monkeypatch.setattr(
+        engine,
+        "reconcile_invoice",
+        fake_reconcile_invoice,
+    )
+
+    engine.reconcile_all_invoices(
+        conn=conn,
+        matching_config=MatchingConfig(
+            strategy=MatchingStrategy.HYBRID
+        ),
+        model=embedding_model,
+    )
+
+    assert len(received_models) == 1
+
+    assert received_models[0] is embedding_model
+
+def test_invoice_matching_configuration_propagation(
+    conn,
+    transaction,
+    monkeypatch,
+):
+
+    config = MatchingConfig(
+        strategy=MatchingStrategy.EXACT
+    )
+
+    received_configs = []
+
+    original_init = PurchaseOrderProductResolver.__init__
+
+    def patched_init(
+        self,
+        purchase_order,
+        model=None,
+        config=None,
+    ):
+
+        received_configs.append(config)
+
+        original_init(
+            self,
+            purchase_order=purchase_order,
+            model=model,
+            config=config,
+        )
+
+    monkeypatch.setattr(
+        PurchaseOrderProductResolver,
+        "__init__",
+        patched_init,
+    )
+
+    # Use the same transaction persistence helper
+    # used by the existing reconciliation tests.
 

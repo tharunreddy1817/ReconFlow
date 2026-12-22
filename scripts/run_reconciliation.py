@@ -8,6 +8,12 @@ from app.reconciliation.engine import (
     reconcile_all_invoices
 )
 
+from pathlib import Path
+
+from app.matching.config import (
+    PRODUCTION_CONFIG_PATH,
+    load_matching_config,
+)
 
 def main():
 
@@ -21,7 +27,18 @@ def main():
         help="Reconcile a specific invoice"
     )
 
+    parser.add_argument(
+        "--matching-config",
+        type=Path,
+        default=PRODUCTION_CONFIG_PATH,
+        help="Path to the matching configuration JSON file",
+    )
+
     args = parser.parse_args()
+
+    matching_config = load_matching_config(
+        args.matching_config
+    )
 
     conn = get_connection()
 
@@ -30,8 +47,9 @@ def main():
         if args.invoice_id:
 
             result = reconcile_invoice(
-                conn,
-                args.invoice_id
+                conn=conn,
+                invoice_id=args.invoice_id,
+                matching_config=matching_config,
             )
 
             print(
@@ -40,7 +58,10 @@ def main():
 
         else:
 
-            results = reconcile_all_invoices(conn)
+            results = reconcile_all_invoices(
+                conn=conn,
+                matching_config=matching_config,
+            )
 
             status_counts = Counter()
             exception_counts = Counter()
@@ -72,6 +93,16 @@ def main():
             print("-" * 40)
 
             print("Total invoices:", len(results))
+
+            print(
+                "Matching strategy:",
+                matching_config.strategy.value,
+            )
+
+            print(
+                "Matching configuration:",
+                args.matching_config,
+            )
 
             print("\nStatus distribution:")
 

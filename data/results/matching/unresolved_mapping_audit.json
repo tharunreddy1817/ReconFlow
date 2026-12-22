@@ -1,0 +1,546 @@
+{
+    "summary": {
+        "total_labelled_items": 972,
+        "correct_product_mappings": 942,
+        "product_mapping_accuracy": 0.9691358024691358,
+        "incorrect_mappings": 30,
+        "intentional_rejections": 30,
+        "unexplained_mappings": 0,
+        "missing_prediction_records": 0,
+        "unlabelled_prediction_items": 0,
+        "discrepancy_distribution": {
+            "unmatched_product": 30
+        },
+        "matching_status_distribution": {
+            "UNMATCHED": 30
+        },
+        "matching_reason_distribution": {
+            "Provided product ID is not authorized by the purchase order.": 30
+        },
+        "matching_configuration": {
+            "strategy": "FUZZY",
+            "model_name": "all-MiniLM-L6-v2",
+            "fuzzy_match_threshold": 0.75,
+            "fuzzy_review_threshold": 0.65,
+            "hybrid_match_threshold": 0.75,
+            "hybrid_review_threshold": 0.6,
+            "fuzzy_weight": 0.6,
+            "semantic_weight": 0.4,
+            "ambiguity_margin": 0.05,
+            "min_individual_score": 0.5,
+            "top_k": 5
+        }
+    },
+    "records": [
+        {
+            "invoice_id": "INV-00088",
+            "invoice_item_id": "INV-00088-ITEM-01",
+            "expected": "PRD-074",
+            "predicted": null,
+            "po_id": "PO-00088",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-074",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-074",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00268",
+            "invoice_item_id": "INV-00268-ITEM-01",
+            "expected": "PRD-060",
+            "predicted": null,
+            "po_id": "PO-00268",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-060",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-060",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00062",
+            "invoice_item_id": "INV-00062-ITEM-01",
+            "expected": "PRD-098",
+            "predicted": null,
+            "po_id": "PO-00062",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-098",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-098",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00262",
+            "invoice_item_id": "INV-00262-ITEM-01",
+            "expected": "PRD-038",
+            "predicted": null,
+            "po_id": "PO-00262",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-038",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-038",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00178",
+            "invoice_item_id": "INV-00178-ITEM-02",
+            "expected": "PRD-002",
+            "predicted": null,
+            "po_id": "PO-00178",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-002",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-002",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00278",
+            "invoice_item_id": "INV-00278-ITEM-01",
+            "expected": "PRD-078",
+            "predicted": null,
+            "po_id": "PO-00278",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-078",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-078",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00255",
+            "invoice_item_id": "INV-00255-ITEM-03",
+            "expected": "PRD-071",
+            "predicted": null,
+            "po_id": "PO-00255",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-071",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-071",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00148",
+            "invoice_item_id": "INV-00148-ITEM-01",
+            "expected": "PRD-061",
+            "predicted": null,
+            "po_id": "PO-00148",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-061",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-061",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00024",
+            "invoice_item_id": "INV-00024-ITEM-04",
+            "expected": "PRD-013",
+            "predicted": null,
+            "po_id": "PO-00024",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-013",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-013",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00030",
+            "invoice_item_id": "INV-00030-ITEM-03",
+            "expected": "PRD-099",
+            "predicted": null,
+            "po_id": "PO-00030",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-099",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-099",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00271",
+            "invoice_item_id": "INV-00271-ITEM-03",
+            "expected": "PRD-024",
+            "predicted": null,
+            "po_id": "PO-00271",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-024",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-024",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00124",
+            "invoice_item_id": "INV-00124-ITEM-01",
+            "expected": "PRD-045",
+            "predicted": null,
+            "po_id": "PO-00124",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-045",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-045",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00300",
+            "invoice_item_id": "INV-00300-ITEM-01",
+            "expected": "PRD-048",
+            "predicted": null,
+            "po_id": "PO-00300",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-048",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-048",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00234",
+            "invoice_item_id": "INV-00234-ITEM-01",
+            "expected": "PRD-070",
+            "predicted": null,
+            "po_id": "PO-00234",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-070",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-070",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00120",
+            "invoice_item_id": "INV-00120-ITEM-04",
+            "expected": "PRD-066",
+            "predicted": null,
+            "po_id": "PO-00120",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-066",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-066",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00170",
+            "invoice_item_id": "INV-00170-ITEM-02",
+            "expected": "PRD-064",
+            "predicted": null,
+            "po_id": "PO-00170",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-064",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-064",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00297",
+            "invoice_item_id": "INV-00297-ITEM-02",
+            "expected": "PRD-077",
+            "predicted": null,
+            "po_id": "PO-00297",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-077",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-077",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00099",
+            "invoice_item_id": "INV-00099-ITEM-01",
+            "expected": "PRD-003",
+            "predicted": null,
+            "po_id": "PO-00099",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-003",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-003",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00150",
+            "invoice_item_id": "INV-00150-ITEM-02",
+            "expected": "PRD-019",
+            "predicted": null,
+            "po_id": "PO-00150",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-019",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-019",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00236",
+            "invoice_item_id": "INV-00236-ITEM-01",
+            "expected": "PRD-039",
+            "predicted": null,
+            "po_id": "PO-00236",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-039",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-039",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00279",
+            "invoice_item_id": "INV-00279-ITEM-01",
+            "expected": "PRD-085",
+            "predicted": null,
+            "po_id": "PO-00279",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-085",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-085",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00275",
+            "invoice_item_id": "INV-00275-ITEM-01",
+            "expected": "PRD-037",
+            "predicted": null,
+            "po_id": "PO-00275",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-037",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-037",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00241",
+            "invoice_item_id": "INV-00241-ITEM-01",
+            "expected": "PRD-061",
+            "predicted": null,
+            "po_id": "PO-00241",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-061",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-061",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00238",
+            "invoice_item_id": "INV-00238-ITEM-04",
+            "expected": "PRD-007",
+            "predicted": null,
+            "po_id": "PO-00238",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-007",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-007",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00110",
+            "invoice_item_id": "INV-00110-ITEM-03",
+            "expected": "PRD-023",
+            "predicted": null,
+            "po_id": "PO-00110",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-023",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-023",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00097",
+            "invoice_item_id": "INV-00097-ITEM-01",
+            "expected": "PRD-018",
+            "predicted": null,
+            "po_id": "PO-00097",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-018",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-018",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00022",
+            "invoice_item_id": "INV-00022-ITEM-04",
+            "expected": "PRD-034",
+            "predicted": null,
+            "po_id": "PO-00022",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-034",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-034",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00152",
+            "invoice_item_id": "INV-00152-ITEM-02",
+            "expected": "PRD-071",
+            "predicted": null,
+            "po_id": "PO-00152",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-071",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-071",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00163",
+            "invoice_item_id": "INV-00163-ITEM-01",
+            "expected": "PRD-078",
+            "predicted": null,
+            "po_id": "PO-00163",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-078",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-078",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        },
+        {
+            "invoice_id": "INV-00083",
+            "invoice_item_id": "INV-00083-ITEM-02",
+            "expected": "PRD-072",
+            "predicted": null,
+            "po_id": "PO-00083",
+            "discrepancy_type": "unmatched_product",
+            "canonical_product_id": "PRD-072",
+            "matching_status": "UNMATCHED",
+            "matching_method": "NONE",
+            "matching_reason": "Provided product ID is not authorized by the purchase order.",
+            "original_product_id": "PRD-072",
+            "exception_types": [
+                "UNMATCHED_PRODUCT"
+            ],
+            "intentional_rejection": true
+        }
+    ]
+}

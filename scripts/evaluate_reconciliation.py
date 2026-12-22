@@ -14,6 +14,9 @@ from app.schemas.reconciliation import (
     ReconciliationStatus
 )
 
+from app.matching.config import (
+    load_production_matching_config,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -431,21 +434,31 @@ def main():
 
     labels = load_ground_truth()
 
+    matching_config = load_production_matching_config()
+
     conn = get_connection()
 
     try:
 
-        results = reconcile_all_invoices(conn)
+        results = reconcile_all_invoices(
+            conn=conn,
+            matching_config=matching_config,
+        )
 
     finally:
 
         conn.close()
 
-    print("RECONFLOW DETERMINISTIC BASELINE")
+    print("RECONFLOW RECONCILIATION EVALUATION")
     print("=" * 75)
 
     print("Ground-truth scenarios:", len(labels))
     print("Invoices processed:", len(results))
+
+    print(
+        "Matching strategy:",
+        matching_config.strategy.value,
+    )
 
     exception_evaluation = (
         evaluate_exception_detection(

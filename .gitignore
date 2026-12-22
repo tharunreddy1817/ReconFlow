@@ -1,45 +1,60 @@
-# Virtual environment
-.venv/
 
-# Python cache
+# Virtual environments
+.venv/
+venv/
+
+# Python bytecode and caches
 __pycache__/
-*.pyc
+*.py[cod]
 
 # Environment variables and secrets
 .env
+.env.*
+!.env.example
 
 # Editor settings
 .vscode/
+.idea/
 
-# Local databases
-*.db
-*.sqlite
-*.sqlite3
-
-# Testing cache
+# Testing and coverage artifacts
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Generated SQLite database files
+# Local databases and SQLite artifacts
 *.db
+*.sqlite
+*.sqlite3
 *.db-journal
 *.db-wal
 *.db-shm
 
-# Generated document datasets
-data/documents/native/*.pdf
-data/documents/scanned/**/*.pdf
-data/documents/scanned/**/*.png
-data/documents/scanned/**/*.jpg
-data/documents/scanned/manifest.json
-
-# OCR model caches
+# Downloaded model caches
 .paddleocr/
 .paddlex/
+.paddle/
+.cache/
+.huggingface/
 
 # Generated financial documents
-data/documents/
+/data/documents/
 
 # Generated evaluation outputs
-data/results/
+/data/results/*
+
+# Preserve selected product matching evaluation evidence
+!/data/results/matching/
+/data/results/matching/*
+
+!/data/results/matching/calibration_summary.json
+!/data/results/matching/final_evaluation_summary.json
+!/data/results/matching/unresolved_mapping_audit.json
+
+!/data/results/matching/test_baseline_all.json
+!/data/results/matching/test_fuzzy_fuzzy.json
+!/data/results/matching/test_semantic_semantic.json
+!/data/results/matching/test_hybrid_hybrid.json
+
+# Operating system artifacts
+.DS_Store
+Thumbs.db

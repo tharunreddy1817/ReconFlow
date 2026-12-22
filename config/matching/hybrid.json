@@ -1,0 +1,14 @@
+{
+    "model_name": "all-MiniLM-L6-v2",
+    "fuzzy_match_threshold": 0.9,
+    "fuzzy_review_threshold": 0.65,
+    "semantic_match_threshold": 0.85,
+    "semantic_review_threshold": 0.55,
+    "hybrid_match_threshold": 0.75,
+    "hybrid_review_threshold": 0.6,
+    "fuzzy_weight": 0.6,
+    "semantic_weight": 0.4,
+    "ambiguity_margin": 0.05,
+    "min_individual_score": 0.5,
+    "top_k": 5
+}

@@ -1,0 +1,13 @@
+{
+    "strategy": "FUZZY",
+    "model_name": "all-MiniLM-L6-v2",
+    "fuzzy_match_threshold": 0.75,
+    "fuzzy_review_threshold": 0.65,
+    "hybrid_match_threshold": 0.75,
+    "hybrid_review_threshold": 0.60,
+    "fuzzy_weight": 0.60,
+    "semantic_weight": 0.40,
+    "ambiguity_margin": 0.05,
+    "min_individual_score": 0.50,
+    "top_k": 5
+}

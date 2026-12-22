@@ -22,7 +22,9 @@ from app.schemas.reconciliation import (
 from app.reconciliation.matcher import (
     build_po_index,
     find_exact_match,
-    match_invoice_items
+    match_invoice_items,
+    resolve_po_item,
+    match_receipt_item,
 )
 
 from app.reconciliation.rules import (
@@ -39,6 +41,14 @@ from app.reconciliation.rules import (
 from app.reconciliation.calculations import (
     calculate_total_disputed_amount
 )
+
+from app.reconciliation.product_resolver import (
+    PurchaseOrderProductResolver,
+)
+
+from app.matching.semantic_matcher import EmbeddingModel
+
+from app.matching.config import MatchingConfig
 
 def get_eligible_receipts(
     invoice: Invoice,
@@ -125,23 +135,54 @@ def validate_purchase_order(
 
 def validate_receipts(
     purchase_order: PurchaseOrder,
-    receipts: list[GoodsReceipt]
+    receipts: list[GoodsReceipt],
+    resolver: PurchaseOrderProductResolver | None = None,
 ) -> list[str]:
 
     issues = []
 
     po_index = build_po_index(purchase_order)
 
+    if resolver is None:
+
+        resolver = PurchaseOrderProductResolver(
+            purchase_order
+        )
+
     for receipt in receipts:
 
         for item in receipt.items:
 
-            status, po_item = find_exact_match(
+            # Preserve existing explicit unit mismatch check
+            exact_status, exact_item = find_exact_match(
                 item.product_id,
-                po_index
+                po_index,
             )
 
-            if status != MatchingStatus.MATCHED or po_item is None:
+            if (
+                exact_status == MatchingStatus.MATCHED
+                and exact_item is not None
+                and item.unit_of_measure
+                != exact_item.unit_of_measure
+            ):
+
+                issues.append(
+                    f"Receipt unit mismatch: "
+                    f"{item.receipt_item_id}"
+                )
+
+                continue
+
+            status, po_item = match_receipt_item(
+                receipt_item=item,
+                po_index=po_index,
+                resolver=resolver,
+            )
+
+            if (
+                status != MatchingStatus.MATCHED
+                or po_item is None
+            ):
 
                 issues.append(
                     f"Unresolved receipt item: "
@@ -150,18 +191,13 @@ def validate_receipts(
 
                 continue
 
-            if item.unit_of_measure != po_item.unit_of_measure:
-
-                issues.append(
-                    f"Receipt unit mismatch: "
-                    f"{item.receipt_item_id}"
-                )
-
     return issues
 
 def reconcile_invoice(
     conn: sqlite3.Connection,
-    invoice_id: str
+    invoice_id: str,
+    model: EmbeddingModel | None = None,
+    matching_config: MatchingConfig | None = None,
 ) -> ReconciliationResult:
 
     invoice = get_invoice(conn, invoice_id)
@@ -182,6 +218,13 @@ def reconcile_invoice(
         )
 
     po = bundle["purchase_order"]
+    po_index = build_po_index(po)
+
+    resolver = PurchaseOrderProductResolver(
+        purchase_order=po,
+        model=model,
+        config=matching_config,
+    )
 
     receipts = get_eligible_receipts(
         invoice,
@@ -211,7 +254,11 @@ def reconcile_invoice(
     )
 
     validation_issues.extend(
-        validate_receipts(po, receipts)
+        validate_receipts(
+            purchase_order=po,
+            receipts=receipts,
+            resolver=resolver,
+        )
     )
 
     if invoice.invoice_date < po.order_date:
@@ -274,16 +321,20 @@ def reconcile_invoice(
                 f"{previous.invoice_id}: {issue}"
             )
 
-        po_index = build_po_index(po)
-
         for item in previous.items:
 
-            status, _ = find_exact_match(
-                item.product_id,
-                po_index
+            status, po_item = resolve_po_item(
+                description=item.description,
+                product_id=item.product_id,
+                unit_of_measure=item.unit_of_measure,
+                po_index=po_index,
+                resolver=resolver,
             )
 
-            if status != MatchingStatus.MATCHED:
+            if (
+                status != MatchingStatus.MATCHED
+                or po_item is None
+            ):
 
                 validation_issues.append(
                     f"Unresolved previous invoice item: "
@@ -291,19 +342,22 @@ def reconcile_invoice(
                 )
 
     received_quantities = calculate_received_quantities(
-        po,
-        receipts
+        purchase_order=po,
+        receipts=receipts,
+        resolver=resolver,
     )
 
     billed_quantities = calculate_previous_billed_quantities(
-        po,
-        previous_invoices,
-        excluded_ids
+        purchase_order=po,
+        previous_invoices=previous_invoices,
+        excluded_invoice_ids=excluded_ids,
+        resolver=resolver,
     )
 
     matched_items = match_invoice_items(
-        invoice.items,
-        po
+        invoice_items=invoice.items,
+        purchase_order=po,
+        resolver=resolver,
     )
 
     invoice_item_map = {
@@ -333,6 +387,17 @@ def reconcile_invoice(
         matched_item.evidence.invoice_ids.append(
             invoice.invoice_id
         )
+
+        if (
+            matched_item.matching_status
+            == MatchingStatus.AMBIGUOUS
+        ):
+
+            validation_issues.append(
+                f"Product matching requires review: "
+                f"{matched_item.invoice_item_id}. "
+                f"{matched_item.matching_reason}"
+            )
 
         unmatched_exception = check_unmatched_product(
             matched_item
@@ -376,11 +441,18 @@ def reconcile_invoice(
 
             for receipt_item in receipt.items:
 
+                receipt_status, resolved_po_item = (
+                    match_receipt_item(
+                        receipt_item=receipt_item,
+                        po_index=po_index,
+                        resolver=resolver,
+                    )
+                )
+
                 if (
-                    receipt_item.product_id
-                    == po_item.product_id
-                    and receipt_item.unit_of_measure
-                    == po_item.unit_of_measure
+                    receipt_status == MatchingStatus.MATCHED
+                    and resolved_po_item is not None
+                    and resolved_po_item.po_item_id == item_id
                 ):
 
                     if (
@@ -405,13 +477,25 @@ def reconcile_invoice(
             if previous.supplier_id != po.supplier_id:
                 continue
 
+            if previous.po_id != po.po_id:
+                continue
+
             for previous_item in previous.items:
 
+                previous_status, resolved_po_item = (
+                    resolve_po_item(
+                        description=previous_item.description,
+                        product_id=previous_item.product_id,
+                        unit_of_measure=previous_item.unit_of_measure,
+                        po_index=po_index,
+                        resolver=resolver,
+                    )
+                )
+
                 if (
-                    previous_item.product_id
-                    == po_item.product_id
-                    and previous_item.unit_of_measure
-                    == po_item.unit_of_measure
+                    previous_status == MatchingStatus.MATCHED
+                    and resolved_po_item is not None
+                    and resolved_po_item.po_item_id == item_id
                 ):
 
                     if (
@@ -430,7 +514,7 @@ def reconcile_invoice(
         quantity_exception = check_quantity_mismatch(
             matched_item,
             received,
-            previously_billed
+            previously_billed,
         )
 
         # Avoid redundant quantity exceptions when
@@ -521,7 +605,9 @@ def reconcile_invoice(
     )
 
 def reconcile_all_invoices(
-    conn: sqlite3.Connection
+    conn: sqlite3.Connection,
+    matching_config: MatchingConfig | None = None,
+    model: EmbeddingModel | None = None,
 ) -> list[ReconciliationResult]:
 
     results = []
@@ -529,8 +615,10 @@ def reconcile_all_invoices(
     for invoice_id in get_all_invoice_ids(conn):
 
         result = reconcile_invoice(
-            conn,
-            invoice_id
+            conn=conn,
+            invoice_id=invoice_id,
+            model=model,
+            matching_config=matching_config,
         )
 
         results.append(result)

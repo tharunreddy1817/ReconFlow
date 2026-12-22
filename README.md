@@ -1,112 +1,267 @@
-# AI Invoice Reconciliation Agent
+# ReconFlow — AI Invoice Reconciliation Agent
+
+**Intelligent accounts payable reconciliation using document processing, NLP-based product matching and deterministic financial validation.**
+
+![Python](https://img.shields.io/badge/Python-3.11-blue)
+![Database](https://img.shields.io/badge/Database-SQLite-blue)
+![Tests](https://img.shields.io/badge/Tests-417%20Passing-brightgreen)
+![Status](https://img.shields.io/badge/Status-In%20Development-orange)
 
 ## Overview
 
-An AI-powered accounts payable system designed to automate invoice reconciliation through three-way matching between purchase orders, goods receipt notes, and supplier invoices.
+ReconFlow is an intelligent accounts payable system designed to automate three-way matching between purchase orders, goods receipts and supplier invoices.
 
-The system aims to detect financial discrepancies, investigate exceptions, and generate evidence-based recommendations for human review.
+It combines optical character recognition, structured information extraction, fuzzy matching, semantic embeddings and deterministic financial business rules to identify discrepancies and generate structured, evidence-based reconciliation results.
 
-## Problem Statement
+The project focuses on reducing manual reconciliation effort while preserving financial correctness, explainability and human oversight.
 
-Organizations process large volumes of supplier invoices, often requiring manual verification against purchase orders and delivery records. This process can be time-consuming and prone to errors, resulting in incorrect payments, duplicate payments, and operational inefficiencies.
+## Key Results
 
-This project aims to reduce manual effort and improve the accuracy and transparency of invoice reconciliation.
+| Metric | Result |
+|---|---:|
+| Automated tests passing | 417 |
+| Synthetic reconciliation scenarios | 300 |
+| Invoices evaluated | 330 |
+| Exception exact-set accuracy | 100% |
+| Matching benchmark cases | 600 |
+| Calibrated fuzzy matching precision | 100% |
+| Calibrated fuzzy matching recall | 78.33% |
+| Calibrated fuzzy matching F1 score | 87.85% |
+| Observed unsafe fuzzy acceptances | 0 |
+| Unexplained product mapping errors | 0 |
 
-## Planned Features
+All reported performance metrics are based on controlled synthetic datasets and do not establish real-world production accuracy.
 
-- Document ingestion from PDF, image, JSON, and CSV files.
-- OCR and structured information extraction.
+## Industry Problem
+
+Organizations process large volumes of supplier invoices that must be verified against purchase orders and goods receipt records before payment.
+
+Manual reconciliation creates several operational challenges:
+
+- Inconsistent product descriptions across financial documents.
+- Incorrect invoice quantities and prices.
+- Missing delivery evidence.
+- Duplicate invoices and potential duplicate payments.
+- Unauthorized products.
+- Time-consuming exception investigation.
+- Limited visibility into reconciliation decisions.
+
+ReconFlow addresses these problems through automated document understanding, product identity resolution and financial discrepancy detection.
+
+## Core Features
+
+### Document Processing
+
+- Native PDF text extraction using PyMuPDF.
+- OCR for scanned PDFs and images using PaddleOCR.
+- Support for PDF, PNG, JPG, JPEG, TIFF and BMP documents.
+- Page-level extraction results and OCR confidence scores.
+- Synthetic native and scanned financial document generation.
+
+### Structured Information Extraction
+
+- Automatic financial document classification.
+- Header and line-item extraction.
+- Product description and monetary value normalization.
+- Conversion into validated Pydantic financial entities.
+- Stage-specific extraction failure reporting.
+
+### Intelligent Product Matching
+
+- Exact product identifier and normalized description matching.
+- RapidFuzz-based lexical similarity.
+- Semantic matching using pretrained sentence-transformer embeddings.
+- Hybrid fuzzy-semantic matching.
+- Configurable matching strategies and thresholds.
+- Purchase order-scoped candidate selection.
+- Ambiguity detection and conservative rejection.
+- Matching confidence, candidate evidence and decision explanations.
+
+### Financial Reconciliation
+
 - Automated three-way matching.
-- Exact, fuzzy, and semantic product matching.
-- Quantity and price discrepancy detection.
-- Missing goods receipt detection.
+- Partial delivery and cumulative billing support.
+- Historical invoice quantity tracking.
 - Duplicate invoice detection.
-- Unmatched product detection.
-- AI-powered exception investigation.
-- Evidence-based resolution recommendations.
-- Human review and approval dashboard.
-- Audit trails and performance evaluation.
+- Deterministic financial discrepancy calculations.
+- Structured reconciliation exceptions.
+- Supporting document evidence and recommended actions.
+- Human review safeguards.
 
-## Planned Technology Stack
+### Evaluation and Testing
 
-| Component | Technology |
+- Reproducible synthetic financial datasets.
+- Product-disjoint calibration and test datasets.
+- Automated threshold and weight calibration.
+- Matching performance and latency benchmarking.
+- Unsafe acceptance analysis.
+- Financial regression evaluation.
+- Automated unit and integration testing.
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[Native PDFs] --> D[PDF Extraction]
+    B[Scanned PDFs and Images] --> E[OCR Extraction]
+    D --> F[Structured Information Extraction]
+    E --> F
+    F --> G[Pydantic Validation]
+    C[Structured JSON Transactions] --> G
+    G --> H[SQLite Database]
+    H --> I[PO Product Resolver]
+    J[Matching Configuration] --> I
+    I --> K[Exact and Approximate Matching]
+    K --> L[Three-Way Reconciliation]
+    H --> L
+    L --> M[Financial Exceptions]
+    L --> N[Matching Evidence]
+    L --> O[Recommended Actions]
+    M --> P[Structured Reconciliation Result]
+    N --> P
+    O --> P
+```
+
+The diagram represents the logical architecture of the implemented components. Processing stages currently operate through Python modules and command-line scripts.
+
+For detailed component responsibilities and processing flows, see the [System Architecture](docs/architecture.md).
+
+## Three-Way Matching
+
+ReconFlow compares three financial documents:
+
+| Document | Purpose |
 |---|---|
-| Programming Language | Python 3.11 |
-| Database | SQLite |
-| Data Validation | Pydantic |
-| Synthetic Data | Faker |
-| Data Processing | Pandas, NumPy |
-| Document Processing | PyMuPDF, PaddleOCR |
-| PDF Generation | ReportLab |
-| Product Matching | RapidFuzz, Sentence Transformers |
-| Backend | FastAPI |
-| AI Agent | LLM API with tool calling |
-| Frontend | Streamlit |
-| Testing | Pytest |
-| Evaluation | Scikit-learn |
-| Version Control | Git, GitHub |
+| Purchase Order | Establishes authorized products, quantities and prices |
+| Goods Receipt | Records products and quantities received |
+| Supplier Invoice | Records products, quantities and prices billed |
 
-## Planned System Workflow
+The reconciliation engine detects five primary exception categories:
 
-1. Upload purchase orders, goods receipts, and supplier invoices.
-2. Extract and validate structured document information.
-3. Identify corresponding products across documents.
-4. Perform three-way matching and detect discrepancies.
-5. Investigate exceptions using an AI agent.
-6. Generate evidence-based recommendations.
-7. Present recommendations for human review.
-8. Record decisions and actions in an audit trail.
+| Exception | Description |
+|---|---|
+| `QUANTITY_MISMATCH` | Invoice quantities exceed supported quantities |
+| `PRICE_MISMATCH` | Invoice prices differ from authorized purchase order prices |
+| `MISSING_RECEIPT` | Required goods receipt evidence is missing |
+| `DUPLICATE_INVOICE` | An invoice is identified as a duplicate |
+| `UNMATCHED_PRODUCT` | A product cannot be resolved or authorized against the purchase order |
 
-## Safety and Design Principles
+Reconciliation results are classified as `MATCHED`, `EXCEPTION` or `REVIEW_REQUIRED`.
 
-- Human approval is required for financial decisions.
-- The system does not execute real payments.
-- AI investigation tools have read-only access to operational data.
-- Recommendations must be supported by available evidence.
-- Operational data and evaluation ground truth are maintained separately.
+Financial calculations use integer cents to avoid floating-point precision errors.
 
-## Project Status
+See [Business Rules](docs/business_rules.md) for detailed discrepancy definitions.
 
-## Development Progress
+## Product Matching
 
-ReconFlow is currently under active development.
+Product descriptions frequently differ across purchase orders, goods receipts and supplier invoices.
 
-- [x] Project foundation and environment setup
-- [x] Entity schemas and data validation
-- [x] Reconciliation business rules
-- [x] Sample transaction generation
-- [x] Synthetic dataset generation
-- [x] SQLite database integration
-- [x] Deterministic reconciliation engine
-- [x] OCR and document extraction
-- [ ] Fuzzy and semantic product matching
-- [ ] FastAPI backend
-- [ ] AI investigation agent
-- [ ] Human review dashboard
-- [ ] Automated testing and evaluation
-- [ ] Deployment and final documentation
+For example:
 
-### Run Sample Data Generation
+| Purchase Order Description | Invoice Description |
+|---|---|
+| Nova Network Adapter | Nova NIC |
+| Test Product | Test Prodct |
+| Orion Wireless Mouse | Wireless Mouse Orion |
 
-```bash
-python -m scripts.create_samples
-```
+ReconFlow implements four matching approaches.
 
-### Run Sample Validation
+| Approach | Implementation |
+|---|---|
+| Exact | Product identifiers and normalized descriptions |
+| Fuzzy | Weighted character and token similarity using RapidFuzz |
+| Semantic | Cosine similarity between sentence-transformer embeddings |
+| Hybrid | Weighted fuzzy and semantic similarity with agreement checks |
 
-```bash
-python -m scripts.validate_samples
-```
+The semantic matcher uses the pretrained `all-MiniLM-L6-v2` model.
 
-## Project Goals
+All runtime strategies prioritize exact matching before attempting approximate matching where permitted.
 
-This project explores the practical application of artificial intelligence, natural language processing, backend engineering, database systems, and software testing to a real-world financial operations problem.
+### Matching Safety
 
-## Synthetic Dataset Generation
+Product matching is restricted to products authorized by the associated purchase order.
 
-ReconFlow includes a reproducible synthetic data generation pipeline designed to simulate real-world accounts payable transactions and reconciliation exceptions.
+Additional safeguards include:
 
-### Dataset Overview
+- Unauthorized explicit product identifier rejection.
+- Unit-of-measure validation.
+- Numerical attribute conflict detection.
+- Minimum similarity thresholds.
+- Candidate ambiguity margins.
+- Hybrid matcher agreement checks.
+- Manual review for uncertain decisions.
+
+Similarity scores are not calibrated probabilities of correctness.
+
+The system does not authorize or execute payments.
+
+## Matching Evaluation
+
+### Benchmark Dataset
+
+The matching benchmark contains 600 synthetic cases across 12 evaluation categories.
+
+| Dataset | Cases | Purpose |
+|---|---:|---|
+| Calibration | 240 | Threshold and weight selection |
+| Held-out test | 360 | Matching performance evaluation |
+| Total | 600 | Complete benchmark |
+
+Calibration and test datasets use disjoint target product sets to reduce product-level data leakage.
+
+Evaluation categories include exact identifiers, formatting variations, typographical errors, abbreviations, synonyms, word reordering, numerical conflicts, ambiguous descriptions, unauthorized identifiers and unrelated products.
+
+### Held-Out Performance
+
+| Matcher | Precision | Recall | F1 Score | Unsafe Acceptances |
+|---|---:|---:|---:|---:|
+| Exact | 100% | 31.25% | 47.62% | 0 |
+| Fuzzy | 100% | 78.33% | 87.85% | 0 |
+| Semantic | 99.52% | 85.83% | 92.17% | 1 |
+| Hybrid | 100% | 78.75% | 88.11% | 0 |
+
+![Matching Performance](docs/evaluation/figures/matching_performance.png)
+
+### Calibration Improvements
+
+Threshold and weight calibration substantially improved approximate matching recall.
+
+| Matcher | Baseline Recall | Calibrated Recall | Improvement |
+|---|---:|---:|---:|
+| Fuzzy | 48.33% | 78.33% | +30.00 pp |
+| Semantic | 63.75% | 85.83% | +22.08 pp |
+| Hybrid | 56.25% | 78.75% | +22.50 pp |
+
+![Calibration Improvement](docs/evaluation/figures/calibration_improvement.png)
+
+### Production Strategy Selection
+
+Calibrated fuzzy matching was selected as the default reconciliation strategy for the MVP.
+
+Although semantic matching achieved higher recall, it produced one unsafe automatic product acceptance on the held-out benchmark.
+
+Hybrid matching produced one additional correct match compared with fuzzy matching but required more manual reviews and substantially higher measured processing latency.
+
+| Metric | Fuzzy | Hybrid |
+|---|---:|---:|
+| Correct automatic matches | 188 | 189 |
+| Unsafe acceptances | 0 | 0 |
+| Manual review rate | 30.00% | 36.67% |
+| Average measured latency | 0.172 ms | 63.419 ms |
+
+Latency measurements are specific to the benchmark implementation and development environment.
+
+The production configuration prioritizes financial safety, computational efficiency and conservative automatic matching.
+
+Exact-only and hybrid matching remain configurable alternatives. Standalone semantic matching is available for evaluation but is not enabled as an independent automatic reconciliation strategy.
+
+See the [Product Matching Evaluation Report](docs/evaluation/product_matching_report.md) and [Matching Strategy Decision](docs/evaluation/matching_strategy_decision.md) for detailed methodology, error analysis and engineering trade-offs.
+
+## Financial Reconciliation Evaluation
+
+### Synthetic Transaction Dataset
+
+ReconFlow includes a reproducible synthetic dataset representing common accounts payable scenarios.
 
 | Entity | Records |
 |---|---:|
@@ -115,315 +270,436 @@ ReconFlow includes a reproducible synthetic data generation pipeline designed to
 | Purchase Orders | 300 |
 | Goods Receipts | 270 |
 | Invoices | 330 |
-| Ground-Truth Labels | 300 |
+| Ground-Truth Scenarios | 300 |
 
-### Reconciliation Scenarios
+### Scenario Distribution
 
-| Scenario | Count | Distribution |
-|---|---:|---:|
-| Valid Transactions | 120 | 40% |
-| Quantity Mismatch | 45 | 15% |
-| Price Mismatch | 45 | 15% |
-| Missing Receipt | 30 | 10% |
-| Duplicate Invoice | 30 | 10% |
-| Unmatched Product | 30 | 10% |
+| Scenario | Count |
+|---|---:|
+| Valid Transactions | 120 |
+| Quantity Mismatch | 45 |
+| Price Mismatch | 45 |
+| Missing Receipt | 30 |
+| Duplicate Invoice | 30 |
+| Unmatched Product | 30 |
 
-### Product Description Variations
+### Financial Regression Results
 
-To simulate inconsistent product descriptions across business documents, the generator introduces:
-
-- Abbreviations
-- Synonym replacements
-- Case variations
-- Word reordering
-- Formatting inconsistencies
-- Minor spelling errors
-
-Approximately 40% of invoice line-item descriptions are modified while preserving their underlying product identities and financial information.
-
-### Generate Dataset
-
-From the project root:
-
-```bash
-python -m scripts.generate_data
-```
-
-Generated transaction documents are stored in `data/synthetic/`, while expected reconciliation results and canonical product mappings are stored separately in `data/ground_truth/`.
-
-The generator uses a fixed random seed to ensure reproducibility.
-
-### Automated Testing
-
-```bash
-python -m pytest -v
-```
-
-Dataset tests cover:
-
-- Document counts and scenario distribution
-- Unique identifiers
-- Referential integrity
-- Financial calculations
-- Discrepancy correctness
-- Product description variations
-- Ground-truth mappings
-- Dataset reproducibility
-- JSON schema validation
-
-### Current Limitations
-
-- Transactions use a simplified purchase order lifecycle.
-- Each scenario contains at most one intentional discrepancy type.
-- Partial deliveries, taxes and discounts are not yet modeled.
-- Description variations are synthetically generated rather than extracted from real documents.
-- Canonical identifiers and synthetic naming patterns must be excluded where appropriate during AI matching evaluation to prevent data leakage.
-
-## Database and Persistence Layer
-
-ReconFlow uses SQLite as its relational database to store suppliers, products, purchase orders, goods receipts and invoices.
-
-### Database Features
-
-- Eight relational tables with primary and foreign key constraints.
-- Separate document headers and line items.
-- Integer-based monetary storage to prevent floating-point precision errors.
-- Transaction-based data ingestion with automatic rollback.
-- Parameterized SQL queries.
-- Indexed columns for efficient document retrieval.
-- Support for missing product IDs and duplicate invoice numbers.
-- Pydantic-based validation during insertion and retrieval.
-
-### Initialize the Database
-
-```bash
-python -m app.database.connection
-```
-
-### Import Synthetic Data
-
-```bash
-python -m scripts.import_data
-```
-
-### Run Database Tests
-
-```bash
-python -m pytest tests/test_database.py -v
-```
-
-### Run All Tests
-
-```bash
-python -m pytest tests/ -v
-```
-
-The generated SQLite database is excluded from version control and can be recreated using the database initialization and data import scripts.
-
-### Deterministic Reconciliation Engine
-
-- Three-way matching between purchase orders, goods receipts,
-  and supplier invoices.
-- Exact product ID matching with ambiguity detection.
-- Detection of five primary exception categories:
-  - Quantity mismatch
-  - Price mismatch
-  - Missing receipt
-  - Duplicate invoice
-  - Unmatched product
-- Partial delivery and cumulative billing support.
-- Chronological transaction filtering.
-- Duplicate invoice detection across purchase orders.
-- Invoice arithmetic and unit-of-measure validation.
-- Financial discrepancy calculations without double-counting.
-- Structured reconciliation results with supporting evidence.
-- Human review safeguards.
-- Individual and batch reconciliation through a CLI.
-
-## System Architecture
-
-```mermaid
-flowchart TD
-    A[Structured Transaction Data] --> B[Pydantic Validation]
-    B --> C[SQLite Database]
-    C --> D[Database Repository]
-    D --> E[Reconciliation Engine]
-    E --> F[Exact Product Matcher]
-    F --> G[Discrepancy Rules]
-    G --> H[Financial Calculations]
-    H --> I[Structured Reconciliation Result]
-    I --> J[Human Review]
-```
-
-## Running Reconciliation
-
-Run reconciliation across all stored invoices:
-
-```bash
-python -m scripts.run_reconciliation
-```
-
-Reconcile an individual invoice:
-
-```bash
-python -m scripts.run_reconciliation --invoice-id INV-00223
-```
-
-Run the deterministic baseline evaluation:
-
-```bash
-python -m scripts.evaluate_reconciliation
-```
-
-Run the automated test suite:
-
-```bash
-python -m pytest tests -q
-```
-
-## Deterministic Reconciliation Baseline
-
-The initial reconciliation engine was evaluated using a
-controlled synthetic development dataset.
+The calibrated fuzzy production configuration preserved the expected financial reconciliation results.
 
 | Metric | Result |
 |---|---:|
-| Purchase order scenarios | 300 |
-| Invoices processed | 330 |
-| Invoice line items | 972 |
+| Correct reconciliation scenarios | 300/300 |
 | Exception exact-set accuracy | 100% |
-| Reconciliation status accuracy | 100% |
-| Micro precision | 100% |
-| Micro recall | 100% |
-| Micro F1-score | 1.00 |
-| Macro F1-score | 1.00 |
+| Binary reconciliation status accuracy | 100% |
+| Exception precision | 100% |
+| Exception recall | 100% |
+| Labelled product mappings | 972 |
+| Correct product mappings | 942 |
 | Canonical product mapping accuracy | 96.91% |
-| Automated tests passed | 74/74 |
+| Intentional unauthorized-product rejections | 30 |
+| Unexplained incorrect mappings | 0 |
+| Known disputed financial amount | $1,121,867.41 |
+| Invoices with unknown financial impact | 30 |
 
-These results establish a deterministic baseline for future
-OCR, fuzzy matching, semantic matching and AI investigation
-capabilities.
+The unresolved-mapping audit identified all 30 incorrect canonical mappings as intentional rejections of unauthorized product identifiers.
 
-The results are based on synthetic development data and
-do not establish real-world generalization.
+Canonical product identity and purchase order authorization are distinct concepts. A product may be correctly identified in the underlying catalog while still being unauthorized for a particular purchase order.
 
-## Current Limitations
+The disputed amount represents calculated discrepancies in synthetic transactions, not actual financial savings or independently verified monetary losses.
 
-- Supports structured transaction data only.
-- Product matching currently relies on exact product IDs.
-- Missing or ambiguous product IDs require further review.
-- Suspected duplicate invoices require human investigation.
-- Synthetic scenarios primarily contain one intentional
-  discrepancy.
-- Product identification and PO authorization are not yet
-  evaluated separately.
-- Financial discrepancy amounts have not been independently
-  validated across the entire dataset.
-- No OCR, semantic matching or LLM investigation is currently
-  implemented.
-- No autonomous invoice approval or payment execution.
+## Document Extraction Evaluation
 
-## Document Processing
-
-ReconFlow supports automatic text extraction from native PDFs, scanned PDFs and image-based business documents.
-
-### Supported Formats
-
-- PDF
-- PNG
-- JPG / JPEG
-- TIFF
-- BMP
-
-### Extraction Pipeline
-
-1. Validate the input document.
-2. Detect the document format.
-3. Extract native PDF text when available.
-4. Apply OCR to scanned pages and images.
-5. Combine page-level extraction results.
-6. Return standardized extraction objects with text, metadata and OCR confidence scores.
-
-### Technologies
-
-| Technology | Purpose |
-|---|---|
-| ReportLab | Synthetic PDF generation |
-| PyMuPDF | Native text extraction and PDF rendering |
-| Pillow | Image processing |
-| NumPy | Image transformations |
-| PaddleOCR | Optical character recognition |
-| PaddlePaddle | Deep learning inference |
-| Pydantic | Structured output validation |
-
-### Generate Sample Documents
-
-```bash
-python scripts/generate_documents.py
-python scripts/generate_scanned_documents.py
-```
-
-### Extract a Document
-
-```python
-from app.document_processing import extract_document
-
-result = extract_document("path/to/document.pdf")
-
-print(result.full_text)
-print(result.extraction_method)
-print(result.confidence)
-```
-
-### Run Document Processing Tests
-
-```bash
-python -m pytest tests/test_document_processing.py -v
-```
-
-OCR models are downloaded automatically during the first OCR execution. The current implementation uses lightweight PP-OCRv5 mobile models with CPU inference.
-
-### Structured Information Extraction
-
-ReconFlow converts native and scanned financial documents into validated transaction records using a modular information extraction pipeline.
-
-- Weighted document type classification.
-- Regular expression-based header extraction.
-- Native PDF and OCR table reconstruction.
-- Wrapped-description handling.
-- Integer-based monetary representation.
-- Pydantic transaction validation.
-- Stage-specific error reporting.
-- Batch document processing.
-- Extraction accuracy evaluation.
-
-### Document Processing
-
-Process a financial document:
-
-```bash
-python -m scripts.process_document data/documents/native/INV-00001.pdf
-```
-
-Evaluate document extraction performance:
-
-```bash
-python -m scripts.evaluate_extraction
-```
-
-### Extraction Performance — Native PDF Baseline
+The native PDF information extraction pipeline was evaluated using 900 generated financial documents.
 
 | Metric | Result |
 |---|---:|
 | Documents evaluated | 900 |
-| Classification accuracy | 100.00% |
+| Document classification accuracy | 100.00% |
 | Header field accuracy | 100.00% |
 | Line-item field accuracy | 99.43% |
 | Conversion success rate | 99.78% |
 | Strict document accuracy | 96.00% |
 | Average processing time | 9.7 ms |
 
-Results are measured using generated synthetic financial documents.
+These measurements represent the native PDF extraction baseline and should not be interpreted as scanned-document OCR performance.
 
-See [Information Extraction Documentation](docs/information_extraction.md) for implementation details, evaluation methodology and current limitations.
+See [Information Extraction Documentation](docs/information_extraction.md) for additional details.
 
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | Python 3.11 |
+| Database | SQLite |
+| Data Validation | Pydantic |
+| Native PDF Processing | PyMuPDF |
+| Optical Character Recognition | PaddleOCR, PaddlePaddle, PaddleX |
+| Image Processing | Pillow, NumPy |
+| Synthetic PDF Generation | ReportLab |
+| Fuzzy Matching | RapidFuzz |
+| Semantic Matching | Sentence Transformers, PyTorch |
+| Numerical Operations | NumPy |
+| Evaluation Visualization | Matplotlib |
+| Automated Testing | Pytest |
+| Version Control | Git, GitHub |
+
+## Repository Structure
+
+```text
+ReconFlow/
+├── app/
+│   ├── database/
+│   ├── document_processing/
+│   ├── evaluation/
+│   ├── information_extraction/
+│   ├── matching/
+│   ├── reconciliation/
+│   └── schemas/
+├── config/
+│   └── matching/
+├── data/
+│   ├── evaluation/
+│   ├── ground_truth/
+│   ├── results/
+│   ├── samples/
+│   └── synthetic/
+├── docs/
+│   ├── architecture.md
+│   ├── business_rules.md
+│   ├── document_fields.md
+│   ├── evaluation_baseline.md
+│   ├── information_extraction.md
+│   └── evaluation/
+├── scripts/
+├── tests/
+├── requirements.txt
+├── requirements-dev.txt
+├── requirements-lock.txt
+├── PROJECT_STATUS.md
+└── README.md
+```
+
+Generated databases, financial documents, model caches and intermediate evaluation outputs are excluded from version control.
+
+Selected evaluation reports, benchmark datasets and calibrated configurations are retained for reproducibility.
+
+## Installation
+
+### Prerequisites
+
+- Python 3.11
+- Git
+- Internet access for initial dependency and pretrained model downloads
+
+The current development environment uses Windows and PowerShell.
+
+### 1. Clone the Repository
+
+```powershell
+git clone https://github.com/tharunreddy1817/ReconFlow.git
+cd ReconFlow
+```
+
+### 2. Create a Virtual Environment
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Install Dependencies
+
+For application usage:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+For development, testing and evaluation:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+```
+
+To install the recorded development environment package versions:
+
+```powershell
+python -m pip install -r requirements-lock.txt
+```
+
+### 4. Verify Dependencies
+
+```powershell
+python -m pip check
+```
+
+Pretrained OCR and semantic embedding models may be downloaded during their first initialization.
+
+Model weights are not included in the repository.
+
+## Quick Start
+
+Run the following commands from the project root.
+
+### 1. Generate Synthetic Transactions
+
+```powershell
+python -m scripts.generate_data
+```
+
+The repository already contains synthetic transactions and ground-truth labels. Regeneration is optional when using the committed dataset.
+
+### 2. Initialize the Database
+
+```powershell
+python -m app.database.connection
+```
+
+### 3. Import Synthetic Transactions
+
+```powershell
+python -m scripts.import_data
+```
+
+### 4. Run Batch Reconciliation
+
+```powershell
+python -m scripts.run_reconciliation
+```
+
+Expected summary using the current production configuration and synthetic dataset:
+
+```text
+Total invoices: 330
+
+MATCHED: 120
+EXCEPTION: 180
+REVIEW_REQUIRED: 30
+```
+
+### 5. Reconcile an Individual Invoice
+
+```powershell
+python -m scripts.run_reconciliation --invoice-id INV-00223
+```
+
+The individual reconciliation result includes structured financial exceptions, product matching evidence, validation issues and recommended actions.
+
+## Document Processing
+
+### Generate Native PDF Documents
+
+```powershell
+python -m scripts.generate_documents
+```
+
+### Generate Scanned Documents
+
+```powershell
+python -m scripts.generate_scanned_documents
+```
+
+Generated scanned datasets may require substantial local storage.
+
+### Process a Financial Document
+
+```powershell
+python -m scripts.process_document data/documents/native/INV-00001.pdf
+```
+
+### Evaluate Information Extraction
+
+```powershell
+python -m scripts.evaluate_extraction
+```
+
+## Matching Configuration
+
+Runtime matching behavior is controlled through:
+
+`config/matching/production.json`
+
+The default configuration uses calibrated fuzzy matching.
+
+| Parameter | Value |
+|---|---:|
+| Strategy | FUZZY |
+| Fuzzy match threshold | 0.75 |
+| Fuzzy review threshold | 0.65 |
+| Ambiguity margin | 0.05 |
+| Top candidates | 5 |
+
+The reconciliation CLI loads the production configuration automatically.
+
+To provide an explicit configuration:
+
+```powershell
+python -m scripts.run_reconciliation --matching-config config/matching/production.json
+```
+
+Supported runtime strategies are `EXACT`, `FUZZY` and `HYBRID`.
+
+## Reproduce Evaluation Results
+
+Install the development dependencies before running evaluation workflows.
+
+### Generate the Matching Benchmark
+
+```powershell
+python -m scripts.generate_matching_dataset
+```
+
+### Run Baseline Calibration Evaluation
+
+```powershell
+python -m scripts.evaluate_matching --split calibration --matcher all
+```
+
+### Calibrate Matching Parameters
+
+```powershell
+python -m scripts.calibrate_matching
+```
+
+### Run Held-Out Baseline Evaluation
+
+```powershell
+python -m scripts.evaluate_matching --split test --matcher all
+```
+
+### Evaluate Frozen Matching Configurations
+
+```powershell
+python -m scripts.evaluate_matching --split test --matcher fuzzy --config config/matching/fuzzy.json
+```
+
+```powershell
+python -m scripts.evaluate_matching --split test --matcher semantic --config config/matching/semantic.json
+```
+
+```powershell
+python -m scripts.evaluate_matching --split test --matcher hybrid --config config/matching/hybrid.json
+```
+
+### Analyze and Visualize Matching Results
+
+```powershell
+python -m scripts.analyze_matching_results
+python -m scripts.visualize_matching_results
+```
+
+### Evaluate Financial Reconciliation
+
+```powershell
+python -m scripts.evaluate_reconciliation
+```
+
+### Audit Unresolved Product Mappings
+
+```powershell
+python -m scripts.audit_unresolved_mappings
+```
+
+Evaluation reports are generated under `data/results/`.
+
+## Automated Testing
+
+Run the complete test suite:
+
+```powershell
+python -m pytest tests -q
+```
+
+Current milestone:
+
+```text
+417 passed
+```
+
+The test suite covers:
+
+- Financial entity validation.
+- Synthetic dataset generation and integrity.
+- Database persistence and retrieval.
+- Deterministic reconciliation rules.
+- Native PDF and OCR processing.
+- Structured information extraction.
+- Exact, fuzzy, semantic and hybrid matching.
+- Matching safety mechanisms.
+- Evaluation metrics and dataset separation.
+- Production configuration loading and propagation.
+- Financial reconciliation regression behavior.
+
+## Safety and Design Principles
+
+ReconFlow separates probabilistic product matching from deterministic financial validation.
+
+- Matching candidates are restricted to authorized purchase order products.
+- Uncertain matches are rejected or routed for manual review.
+- Financial calculations use explicit business rules.
+- Supporting evidence is retained in structured reconciliation results.
+- Unknown financial impact is not silently represented as zero.
+- Evaluation ground truth is maintained separately from operational data.
+- The system does not autonomously authorize invoices or execute payments.
+
+## Current Limitations
+
+- Evaluation uses synthetic financial transactions and product descriptions.
+- Real-world supplier document layouts require additional validation.
+- Synthetic scenarios primarily contain one intentional discrepancy category.
+- Taxes, discounts and more complex procurement workflows are not comprehensively modeled.
+- OCR performance depends on document quality and computational resources.
+- Similarity scores are not calibrated probabilities.
+- Zero observed unsafe fuzzy matches does not guarantee zero future matching errors.
+- The held-out matching benchmark was used for strategy selection, so further independent evaluation is required.
+- Clean-environment and cross-platform dependency reproducibility have not been fully established.
+- A unified upload interface, LLM investigation agent and persistent human approval workflow are not yet implemented.
+
+## Development Roadmap
+
+### Completed
+
+- [x] Project foundation and entity schemas
+- [x] Synthetic transaction generation
+- [x] SQLite persistence layer
+- [x] Deterministic three-way reconciliation
+- [x] Native PDF and OCR processing
+- [x] Structured information extraction
+- [x] Exact, fuzzy, semantic and hybrid product matching
+- [x] Matching benchmark dataset generation
+- [x] Threshold and weight calibration
+- [x] Matching performance and safety evaluation
+- [x] Configurable production matching strategy
+- [x] Financial regression evaluation
+- [x] Automated testing and technical documentation
+
+### Planned
+
+- [ ] Evidence-based exception investigation agent
+- [ ] AI-assisted resolution recommendations
+- [ ] Persistent human review and approval workflow
+- [ ] Reconciliation result and audit history persistence
+- [ ] FastAPI backend
+- [ ] Interactive reconciliation dashboard
+- [ ] Continuous integration
+- [ ] Independent real-world document evaluation
+- [ ] Deployment
+
+See [PROJECT_STATUS.md](PROJECT_STATUS.md) for milestone-level development progress.
+
+## Technical Documentation
+
+| Document | Description |
+|---|---|
+| [System Architecture](docs/architecture.md) | Component architecture and processing flows |
+| [Business Rules](docs/business_rules.md) | Financial reconciliation rules |
+| [Document Fields](docs/document_fields.md) | Financial document schemas and fields |
+| [Baseline Evaluation](docs/evaluation_baseline.md) | Deterministic reconciliation baseline |
+| [Information Extraction](docs/information_extraction.md) | Document extraction implementation and evaluation |
+| [Product Matching Report](docs/evaluation/product_matching_report.md) | Matching experiments, metrics and error analysis |
+| [Matching Strategy Decision](docs/evaluation/matching_strategy_decision.md) | Production strategy selection and engineering trade-offs |
+
+---
+
+ReconFlow is an actively developed portfolio and research-oriented software project exploring applied AI, natural language processing, document understanding, backend engineering and financial operations automation.

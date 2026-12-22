@@ -10,6 +10,12 @@ from app.schemas.reconciliation import (
     DocumentEvidence
 )
 
+from app.reconciliation.product_resolver import (
+    PurchaseOrderProductResolver,
+)
+
+from app.reconciliation.matcher import resolve_po_item
+
 from app.reconciliation.matcher import (
     build_po_index,
     find_exact_match,
@@ -101,9 +107,16 @@ def check_unmatched_product(
     if matched_item.matching_status == MatchingStatus.MATCHED:
         return None
 
-    if matched_item.matching_status == MatchingStatus.AMBIGUOUS:
-        message = "Multiple possible purchase order items found"
+    if matched_item.matching_reason:
+
+        message = matched_item.matching_reason
+
+    elif matched_item.matching_status == MatchingStatus.AMBIGUOUS:
+
+        message = "Product identification requires manual review"
+
     else:
+
         message = "No reliable purchase order item found"
 
     return ReconciliationException(
@@ -127,12 +140,19 @@ def check_unmatched_product(
 
 def calculate_received_quantities(
     purchase_order: PurchaseOrder,
-    receipts: list[GoodsReceipt]
+    receipts: list[GoodsReceipt],
+    resolver: PurchaseOrderProductResolver | None = None,
 ) -> dict[str, int]:
 
     po_index = build_po_index(purchase_order)
 
-    quantities = {}
+    if resolver is None:
+
+        resolver = PurchaseOrderProductResolver(
+            purchase_order
+        )
+
+    quantities: dict[str, int] = {}
 
     for receipt in receipts:
 
@@ -142,11 +162,15 @@ def calculate_received_quantities(
         for item in receipt.items:
 
             status, po_item = match_receipt_item(
-                item,
-                po_index
+                receipt_item=item,
+                po_index=po_index,
+                resolver=resolver,
             )
 
-            if status != MatchingStatus.MATCHED or po_item is None:
+            if (
+                status != MatchingStatus.MATCHED
+                or po_item is None
+            ):
                 continue
 
             if item.unit_of_measure != po_item.unit_of_measure:
@@ -164,14 +188,21 @@ def calculate_received_quantities(
 def calculate_previous_billed_quantities(
     purchase_order: PurchaseOrder,
     previous_invoices: list[Invoice],
-    excluded_invoice_ids: set[str] | None = None
+    excluded_invoice_ids: set[str] | None = None,
+    resolver: PurchaseOrderProductResolver | None = None,
 ) -> dict[str, int]:
 
     po_index = build_po_index(purchase_order)
 
+    if resolver is None:
+
+        resolver = PurchaseOrderProductResolver(
+            purchase_order
+        )
+
     excluded = excluded_invoice_ids or set()
 
-    quantities = {}
+    quantities: dict[str, int] = {}
 
     for invoice in previous_invoices:
 
@@ -186,12 +217,18 @@ def calculate_previous_billed_quantities(
 
         for item in invoice.items:
 
-            status, po_item = find_exact_match(
-                item.product_id,
-                po_index
+            status, po_item = resolve_po_item(
+                description=item.description,
+                product_id=item.product_id,
+                unit_of_measure=item.unit_of_measure,
+                po_index=po_index,
+                resolver=resolver,
             )
 
-            if status != MatchingStatus.MATCHED or po_item is None:
+            if (
+                status != MatchingStatus.MATCHED
+                or po_item is None
+            ):
                 continue
 
             if item.unit_of_measure != po_item.unit_of_measure:

@@ -1,7 +1,7 @@
 from enum import Enum
 from datetime import datetime, timezone
 from pydantic import BaseModel, Field
-
+from app.matching.models import MatchCandidate
 
 class ExceptionType(str, Enum):
     QUANTITY_MISMATCH = "QUANTITY_MISMATCH"
@@ -66,6 +66,20 @@ class MatchedLineItem(BaseModel):
 
     matching_status: MatchingStatus
     matching_method: str | None = None
+
+    matching_confidence: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+    )
+
+    matching_reason: str | None = None
+
+    matching_candidates: list[MatchCandidate] = Field(
+        default_factory=list
+    )
+
+    original_product_id: str | None = None
 
     quantity_ordered: int | None = Field(
         default=None, ge=0
