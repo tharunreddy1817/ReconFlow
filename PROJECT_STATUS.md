@@ -1982,3 +1982,67 @@ The complete automated test suite increased from 417 to 521 passing tests.
 All 300 synthetic reconciliation scenarios remain correctly evaluated, and all existing reconciliation summary metrics remain unchanged.
 
 The application is ready for REST API integration and subsequent AI investigation agent development.
+
+## Day 9 — REST API and End-to-End Integration
+
+**Status:** Completed
+
+### Objectives
+
+Expose ReconFlow's application services through a structured REST API and verify complete document ingestion and reconciliation workflows.
+
+### Completed Tasks
+
+- Implemented FastAPI application foundation and application lifecycle management.
+- Implemented API schemas and dependency injection.
+- Added multipart document upload and ingestion endpoints.
+- Added purchase order, goods receipt and invoice retrieval endpoints.
+- Added paginated ingestion history endpoints.
+- Implemented individual and batch reconciliation endpoints.
+- Added persistent reconciliation result retrieval and execution history.
+- Implemented standardized HTTP and validation error responses.
+- Added filename, file size, file signature and image validation.
+- Implemented 20 end-to-end API integration tests.
+- Created API documentation and updated project documentation.
+
+### Technical Achievements
+
+- 11 REST API endpoints.
+- Application factory with isolated database configuration.
+- Reusable database and service dependencies.
+- SHA-256-based idempotent document ingestion exposed through the API.
+- Protection against conflicting transaction uploads.
+- Individual and selected-invoice batch reconciliation.
+- Persistent ingestion and reconciliation audit history.
+- Real PDF-to-reconciliation integration testing.
+- Sanitized internal error responses.
+
+### Validation Results
+
+| Metric | Result |
+|---|---:|
+| Total automated tests | 697 |
+| Passed tests | 697 |
+| Failed tests | 0 |
+| End-to-end integration tests | 20 |
+| Integration tests passed | 20 |
+
+### Issues Resolved
+
+- SQLite connection thread compatibility with FastAPI.
+- Incorrect ingestion response status access.
+- Standardized API error response compatibility.
+- Mock PDF payload compatibility with file signature validation.
+- Duplicate pytest parametrization.
+- Integration fixture product identifier incompatibility with the extraction pipeline.
+
+### Current Limitations
+
+- Authentication, authorization and rate limiting remain future improvements.
+- Document processing is synchronous.
+- Document extraction relies on established layouts and identifier conventions.
+- Scanned-document OCR is excluded from the default end-to-end integration suite.
+
+### Next Milestone
+
+Day 10 — AI-powered exception investigation and evidence-based resolution recommendations.

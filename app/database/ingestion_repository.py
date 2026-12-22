@@ -344,3 +344,33 @@ def list_ingestions(
         _row_to_record(row)
         for row in rows
     ]
+
+
+def count_ingestions(
+    conn: sqlite3.Connection,
+    status: IngestionStatus | None = None,
+) -> int:
+
+    if status is None:
+
+        row = conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM document_ingestions
+            """
+        ).fetchone()
+
+    else:
+
+        status = IngestionStatus(status)
+
+        row = conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM document_ingestions
+            WHERE status = ?
+            """,
+            (status.value,),
+        ).fetchone()
+
+    return int(row[0])

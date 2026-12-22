@@ -807,3 +807,23 @@ def list_reconciliation_runs(
         _row_to_run(row)
         for row in rows
     ]
+
+
+def count_invoice_reconciliation_history(
+    conn: sqlite3.Connection,
+    invoice_id: str,
+) -> int:
+
+    row = conn.execute(
+        """
+        SELECT COUNT(*)
+        FROM reconciliation_results AS r
+        JOIN reconciliation_runs AS run
+            ON r.run_id = run.run_id
+        WHERE r.invoice_id = ?
+        AND run.status IN ('COMPLETED', 'PARTIAL')
+        """,
+        (invoice_id,),
+    ).fetchone()
+
+    return int(row[0])

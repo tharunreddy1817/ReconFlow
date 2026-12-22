@@ -877,3 +877,72 @@ The application service layer establishes the foundation for:
 - Evidence-based exception investigation.
 - Resolution recommendations and human approval workflows.
 - Interactive reconciliation dashboards.
+
+## REST API
+
+ReconFlow exposes a FastAPI-based REST API for automated document ingestion, transaction retrieval, invoice reconciliation and audit history.
+
+### Start the API
+
+```powershell
+python -m uvicorn app.main:app --reload
+```
+
+Access the interactive API documentation at:
+
+http://127.0.0.1:8000/docs
+
+### API Capabilities
+
+- PDF and image document uploads.
+- Automated information extraction and transaction persistence.
+- Idempotent ingestion using SHA-256 fingerprints.
+- Purchase order, goods receipt and invoice retrieval.
+- Individual and batch invoice reconciliation.
+- Persistent reconciliation results and execution history.
+- Paginated ingestion and reconciliation audit records.
+- Standardized error handling and upload security validation.
+
+Detailed documentation: [ReconFlow REST API](docs/API.md)
+
+## Application Architecture
+
+```text
+Client / Swagger UI
+        |
+        v
+FastAPI REST API
+        |
+        v
+Application Services
+        |
+        +--> Document Processing
+        |         |
+        |         v
+        |    Information Extraction
+        |
+        +--> Intelligent Product Matching
+        |
+        +--> Three-Way Reconciliation Engine
+        |
+        v
+Database Repositories
+        |
+        v
+SQLite Persistence
+```
+
+## Testing and Validation
+
+| Metric | Result |
+|---|---:|
+| Automated tests passed | 697 |
+| End-to-end API integration tests | 20 |
+| REST API endpoints | 11 |
+| Supported discrepancy categories | 5 |
+
+The integration suite validates real PDF ingestion, structured extraction, financial discrepancy detection, duplicate protection, transaction conflicts, audit history, application reinitialization and database isolation.
+
+```powershell
+python -m pytest -q
+```

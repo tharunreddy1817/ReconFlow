@@ -215,15 +215,44 @@ class ReconciliationService:
 
         return stored
 
+    
     def reconcile_all_and_persist(
         self,
+        invoice_ids: list[str] | None = None,
     ) -> ReconciliationRun:
 
         with closing(
             get_connection(self.db_path)
         ) as conn:
 
-            invoice_ids = get_all_invoice_ids(conn)
+            if invoice_ids is None:
+
+                invoice_ids = get_all_invoice_ids(conn)
+
+            else:
+
+                invoice_ids = list(invoice_ids)
+
+                if not invoice_ids:
+
+                    raise ValueError(
+                        "Invoice IDs cannot be empty"
+                    )
+
+                if any(
+                    not invoice_id.strip()
+                    for invoice_id in invoice_ids
+                ):
+
+                    raise ValueError(
+                        "Invoice IDs cannot be blank"
+                    )
+
+                if len(invoice_ids) != len(set(invoice_ids)):
+
+                    raise ValueError(
+                        "Duplicate invoice IDs are not allowed"
+                    )
 
             run = ReconciliationRun(
                 run_type=ReconciliationRunType.BATCH,
