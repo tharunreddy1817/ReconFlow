@@ -1303,3 +1303,682 @@ Since product matching integration and financial regression evaluation were comp
 - Implement additional end-to-end integration tests.
 - Prepare reusable service interfaces for the upcoming FastAPI backend.
 - Document remaining limitations and implementation decisions.
+
+---
+
+# Day 8 — Application Service Layer, Reliable Persistence and End-to-End Integration
+
+**Date:** December 21, 2026  
+**Implementation status:** Completed  
+**Final verification:** Passed  
+**Git checkpoint:** Pending
+
+## 1. Day 8 Objectives
+
+- Verify the production product matching configuration.
+- Verify product matching safety boundaries.
+- Implement a reusable application service layer.
+- Implement persistent reconciliation results and execution history.
+- Implement idempotent document ingestion.
+- Support ingestion failure handling and recovery.
+- Verify complete native PDF-to-reconciliation workflows.
+- Preserve all existing reconciliation baseline results.
+- Prepare the application architecture for FastAPI and AI agent integration.
+
+## 2. Task Completion Checklist
+
+- [x] 8.1 — Review existing implementation and Day 7 baseline.
+- [x] 8.2 — Verify production matching strategy.
+- [x] 8.3 — Verify matching safety boundaries.
+- [x] 8.4 — Implement application service layer.
+- [x] 8.5 — Implement reconciliation result persistence.
+- [x] 8.6 — Implement idempotent ingestion and failure handling.
+- [x] 8.7 — Implement and verify end-to-end integration tests.
+- [ ] 8.8 — Complete documentation and Git checkpoint.
+
+## 3. Production Matching Strategy Verification
+
+The production matching configuration established during Day 7 remains unchanged.
+
+Configuration file:
+
+`config/matching/production.json`
+
+| Parameter | Value |
+|---|---|
+| Production strategy | FUZZY |
+| Fuzzy match threshold | 0.75 |
+| Fuzzy review threshold | 0.65 |
+| Semantic match threshold | 0.85 |
+| Semantic review threshold | 0.55 |
+| Hybrid match threshold | 0.75 |
+| Hybrid review threshold | 0.60 |
+| Fuzzy weight | 0.60 |
+| Semantic weight | 0.40 |
+| Ambiguity margin | 0.05 |
+| Minimum individual score | 0.50 |
+| Top-k candidates | 5 |
+
+No matching thresholds were recalibrated using held-out evaluation data.
+
+### Matching Safety Verification
+
+- Verified product identification and purchase order authorization remain separate.
+- Verified unauthorized product identifiers are not silently accepted.
+- Verified ambiguous matching decisions remain subject to review.
+- Verified financial calculations remain deterministic.
+- Verified unknown financial differences are not incorrectly converted to zero.
+- Verified existing reconciliation behavior remains unchanged.
+
+### Unresolved Product Mapping Audit
+
+| Metric | Result |
+|---|---:|
+| Labelled invoice items | 972 |
+| Correct canonical product mappings | 942 |
+| Canonical product mapping accuracy | 96.91% |
+| Intentional unauthorized product rejections | 30 |
+| Unexplained incorrect mappings | 0 |
+| Missing prediction records | 0 |
+| Unlabelled prediction items | 0 |
+
+The 30 incorrect canonical mappings correspond to intentional purchase order authorization rejections identified by the existing audit.
+
+Audit artifact:
+
+`data/results/matching/unresolved_mapping_audit.json`
+
+## 4. Application Service Layer
+
+Created the application service package:
+
+```text
+app/services/
+├── __init__.py
+├── ingestion_service.py
+└── reconciliation_service.py
+```
+
+### IngestionService
+
+Implemented reusable orchestration for:
+
+- Document processing.
+- Information extraction.
+- Structured document validation.
+- Business entity persistence.
+- Duplicate detection.
+- Transaction management.
+- Ingestion audit history.
+- Failed ingestion recovery.
+
+Public interfaces:
+
+- `ingest_document()`
+- `ingest_and_persist()`
+- `get_ingestion()`
+- `get_file_history()`
+- `get_entity_history()`
+- `list_ingestions()`
+
+Future application entry points should use `ingest_and_persist()` for audited and idempotent document ingestion.
+
+### ReconciliationService
+
+Implemented reusable orchestration for:
+
+- Production matching configuration loading.
+- Single-invoice reconciliation.
+- Batch reconciliation.
+- Persistent reconciliation execution.
+- Reconciliation history retrieval.
+- Failure isolation.
+- Evidence and exception retrieval.
+
+Public interfaces:
+
+- `reconcile()`
+- `reconcile_all()`
+- `reconcile_and_persist()`
+- `reconcile_all_and_persist()`
+- `get_run()`
+- `get_result()`
+- `get_latest_result()`
+- `get_invoice_history()`
+- `get_run_results()`
+- `list_runs()`
+
+Read-only reconciliation remains available without creating persistent reconciliation records.
+
+## 5. Reconciliation Result Persistence
+
+Created:
+
+```text
+app/database/reconciliation_repository.py
+app/schemas/reconciliation_persistence.py
+```
+
+Added four reconciliation persistence tables:
+
+| Table | Purpose |
+|---|---|
+| `reconciliation_runs` | Execution metadata and matching configuration |
+| `reconciliation_results` | Invoice-level reconciliation outcomes |
+| `reconciliation_matched_items` | Line-level matching and financial calculations |
+| `reconciliation_exceptions` | Structured discrepancies and supporting evidence |
+
+Implemented:
+
+- Unique reconciliation run and result identifiers.
+- Persistent matching configuration snapshots.
+- Execution timestamps and processing counts.
+- Single-invoice and batch execution history.
+- Persistent matched line items.
+- Persistent exceptions and evidence.
+- Validation issue persistence.
+- Review status persistence.
+- Historical result retrieval.
+- Latest finalized result retrieval.
+- Paginated reconciliation history.
+- Transaction rollback and failure isolation.
+
+### Reconciliation Execution Statuses
+
+- RUNNING
+- COMPLETED
+- PARTIAL
+- FAILED
+
+Execution statuses remain independent of business reconciliation outcomes.
+
+Repeated reconciliation creates new historical records rather than overwriting previous results.
+
+## 6. Idempotent Document Ingestion
+
+Created:
+
+```text
+app/database/ingestion_repository.py
+app/schemas/ingestion.py
+```
+
+Added the operational audit table:
+
+`document_ingestions`
+
+Implemented:
+
+- SHA-256 document fingerprinting.
+- Temporary source document snapshots.
+- File size tracking.
+- Duplicate file detection.
+- Renamed duplicate file detection.
+- Canonical structured document comparison.
+- Business entity conflict detection.
+- Concurrent duplicate ingestion protection.
+- Atomic document persistence.
+- Ingestion attempt history.
+- Extraction metadata persistence.
+- Failed ingestion tracking.
+- Retry support.
+
+### Ingestion Statuses
+
+| Status | Description |
+|---|---|
+| PROCESSING | Ingestion attempt has started |
+| INGESTED | New business entity successfully persisted |
+| SKIPPED_DUPLICATE_FILE | Identical file previously processed successfully |
+| SKIPPED_EXISTING_ENTITY | Equivalent business entity already exists |
+| CONFLICT | Existing entity contains conflicting business information |
+| FAILED | Ingestion could not be completed |
+
+### Document Identity Policy
+
+ReconFlow distinguishes three forms of identity:
+
+1. File identity: SHA-256 fingerprint.
+2. Business entity identity: Document type and entity identifier.
+3. Supplier invoice identity: Supplier identifier and invoice number.
+
+Identical file uploads are skipped.
+
+Equivalent business entities are not inserted repeatedly.
+
+Conflicting business entities are rejected without overwriting existing records.
+
+Distinct invoice entities sharing the same supplier invoice number remain available for duplicate invoice reconciliation.
+
+### Canonical Document Comparison
+
+Internally generated line-item identifiers are excluded from canonical business document comparison.
+
+Line-item ordering is normalized while preserving repeated line-item multiplicity.
+
+Business fields such as product identifiers, quantities, descriptions, prices and dates remain part of the comparison.
+
+This resolves differences between synthetic structured records and equivalent extracted PDF records containing different generated line-item identifiers.
+
+## 7. Database Schema Migration
+
+Extended the existing SQLite schema from 8 to 13 application tables.
+
+The migration was additive and preserved existing business records.
+
+A database backup was created before applying the schema extension.
+
+### Final Database Verification
+
+| Table | Verified records |
+|---|---:|
+| suppliers | 20 |
+| products | 100 |
+| purchase_orders | 300 |
+| purchase_order_items | 886 |
+| goods_receipts | 270 |
+| goods_receipt_items | 794 |
+| invoices | 330 |
+| invoice_items | 972 |
+| document_ingestions | 0 |
+| reconciliation_runs | 0 |
+| reconciliation_results | 0 |
+| reconciliation_matched_items | 0 |
+| reconciliation_exceptions | 0 |
+
+- Total application tables: 13.
+- Foreign key violations: 0.
+- SQLite integrity check: PASSED.
+- Original business-record counts: Preserved.
+- Test-generated operational records in the main database: None.
+
+Automated persistence and integration tests use isolated temporary databases.
+
+## 8. End-to-End Integration Testing
+
+Created:
+
+`tests/test_end_to_end.py`
+
+Implemented integration tests using actual generated native PDF documents.
+
+### Verified Workflows
+
+- Isolated database initialization.
+- Purchase order PDF ingestion.
+- Goods receipt PDF ingestion.
+- Supplier invoice PDF ingestion.
+- Duplicate PDF upload prevention.
+- Complete three-way reconciliation.
+- Financial calculation parity.
+- Reconciliation result persistence.
+- Repeated reconciliation history.
+- All five exception detection categories.
+- Exception and evidence persistence.
+- Missing goods receipt recovery.
+- Out-of-order document ingestion recovery.
+
+### Integration Test Results
+
+| Category | Passed |
+|---|---:|
+| Database isolation | 1 |
+| Native PDF ingestion | 3 |
+| Duplicate upload prevention | 1 |
+| Reconciliation and persistence | 4 |
+| Exception detection | 5 |
+| Exception persistence | 5 |
+| Recovery workflows | 2 |
+| **Total** | **21** |
+
+### Recovery Workflow Verification
+
+Verified that an invoice initially flagged for a missing goods receipt can be reconciled successfully after the required receipt is uploaded.
+
+The original exception result remains available in reconciliation history.
+
+Verified that an invoice uploaded before its corresponding purchase order is rejected without leaving partial business records.
+
+After the purchase order becomes available, retrying the identical invoice succeeds and both ingestion attempts remain available in audit history.
+
+## 9. Issues Identified and Resolved
+
+### Generated Line-Item Identifier Differences
+
+Equivalent extracted documents initially produced conflicts because generated line-item identifiers differed from the original synthetic records.
+
+Resolution:
+
+- Implemented canonical business document comparison.
+- Excluded internally generated line-item identifiers.
+- Preserved all relevant business fields and repeated item multiplicity.
+
+### Unmatched Product Financial Impact Assertion
+
+An integration test incorrectly assumed that every unmatched product must produce an unknown invoice-level disputed amount.
+
+The engine correctly distinguished unknown exception-level financial differences from the invoice-level disputed amount.
+
+Resolution:
+
+- Corrected the test assertion.
+- Verified unauthorized product mappings remain rejected.
+- Verified unknown exception-level financial differences remain unknown.
+- Verified invoice-level disputed amounts remain consistent with the established baseline.
+- Preserved existing reconciliation engine behavior.
+
+### Requirements File Encoding
+
+Detected an unintended UTF-16 LE encoding change in `requirements.txt`.
+
+No new application dependencies were intentionally introduced during Day 8.
+
+The original dependency contents and file encoding must be verified before the final Git checkpoint.
+
+## 10. Automated Test Results
+
+Day 8 introduced six new automated test modules.
+
+| Test module | New tests |
+|---|---:|
+| `test_ingestion_service.py` | 8 |
+| `test_reconciliation_service.py` | 7 |
+| `test_reconciliation_repository.py` | 25 |
+| `test_ingestion_repository.py` | 18 |
+| `test_idempotent_ingestion.py` | 25 |
+| `test_end_to_end.py` | 21 |
+| **Total** | **104** |
+
+### Test Suite Growth
+
+| Metric | Result |
+|---|---:|
+| Day 7 automated tests | 417 |
+| Day 8 new automated tests | 104 |
+| Day 8 total automated tests | 521 |
+| Failed tests | 0 |
+| Test pass rate | 100% |
+| Test suite growth | 24.94% |
+| Complete execution time | 71.51 seconds |
+
+Final verification command:
+
+```bash
+python -m pytest -q
+```
+
+Final output:
+
+```text
+521 passed in 71.51s (0:01:11)
+```
+
+## 11. Final Reconciliation Summary
+
+Verification command:
+
+```bash
+python -m scripts.run_reconciliation
+```
+
+### Invoice Status Distribution
+
+| Status | Count |
+|---|---:|
+| MATCHED | 120 |
+| EXCEPTION | 180 |
+| REVIEW_REQUIRED | 30 |
+| **Total** | **330** |
+
+### Exception Distribution
+
+| Exception | Count |
+|---|---:|
+| QUANTITY_MISMATCH | 45 |
+| PRICE_MISMATCH | 45 |
+| MISSING_RECEIPT | 30 |
+| DUPLICATE_INVOICE | 60 |
+| UNMATCHED_PRODUCT | 30 |
+
+### Financial Summary
+
+- Aggregate known disputed amount: $1,121,867.41.
+- Invoices with unknown financial impact: 30.
+- Production matching strategy: FUZZY.
+
+All reconciliation summary metrics remain unchanged from the completed Day 7 baseline.
+
+## 12. Ground-Truth Evaluation
+
+Verification command:
+
+```bash
+python -m scripts.evaluate_reconciliation
+```
+
+### Exception Detection Results
+
+| Exception | TP | FP | FN | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| QUANTITY_MISMATCH | 45 | 0 | 0 | 100% | 100% | 100% |
+| PRICE_MISMATCH | 45 | 0 | 0 | 100% | 100% | 100% |
+| MISSING_RECEIPT | 30 | 0 | 0 | 100% | 100% | 100% |
+| DUPLICATE_INVOICE | 30 | 0 | 0 | 100% | 100% | 100% |
+| UNMATCHED_PRODUCT | 30 | 0 | 0 | 100% | 100% | 100% |
+
+Duplicate invoice evaluation counts represent scenario-level results, while reconciliation summary counts represent invoice-level exception occurrences.
+
+### Overall Evaluation Results
+
+| Metric | Result |
+|---|---:|
+| Ground-truth scenarios | 300 |
+| Invoices processed | 330 |
+| Correct scenarios | 300 |
+| Incorrect scenarios | 0 |
+| Exact-match accuracy | 100% |
+| Micro precision | 100% |
+| Micro recall | 100% |
+| Micro F1 | 100% |
+| Macro F1 | 100% |
+| Reconciliation status accuracy | 100% |
+| Canonical product mapping accuracy | 96.91% |
+
+The application service layer and persistence implementation introduced no observed regression in the established synthetic reconciliation baseline.
+
+## 13. Files Created and Modified
+
+### New Application Files
+
+```text
+app/database/ingestion_repository.py
+app/database/reconciliation_repository.py
+app/schemas/ingestion.py
+app/schemas/reconciliation_persistence.py
+app/services/__init__.py
+app/services/ingestion_service.py
+app/services/reconciliation_service.py
+```
+
+### Modified Application Files
+
+```text
+app/database/repository.py
+app/database/schema.sql
+```
+
+### New Test Files
+
+```text
+tests/test_ingestion_service.py
+tests/test_reconciliation_service.py
+tests/test_reconciliation_repository.py
+tests/test_ingestion_repository.py
+tests/test_idempotent_ingestion.py
+tests/test_end_to_end.py
+```
+
+### Documentation
+
+```text
+docs/service_layer.md
+docs/architecture.md
+README.md
+PROJECT_STATUS.md
+```
+
+## 14. Architecture Progress
+
+```text
+Document Input
+      |
+      v
+IngestionService
+      |
+      +-- File Fingerprinting
+      +-- Duplicate Detection
+      +-- Document Processing
+      +-- Information Extraction
+      +-- Schema Validation
+      +-- Transactional Persistence
+      |
+      v
+SQLite Database
+      |
+      v
+ReconciliationService
+      |
+      +-- Production Matching Configuration
+      +-- Intelligent Product Matching
+      +-- Deterministic Reconciliation
+      +-- Financial Calculations
+      +-- Exception Evidence
+      |
+      v
+Persistent Reconciliation Results
+      |
+      +-- Execution History
+      +-- Matched Line Items
+      +-- Exception Records
+      +-- Review Status
+      |
+      v
+Future REST API / Investigation Agent / Dashboard
+```
+
+The core application workflows are now accessible through reusable services rather than requiring individual scripts to coordinate all underlying components.
+
+## 15. Current Limitations and Technical Debt
+
+- End-to-end integration testing currently focuses on generated native PDFs.
+- Scanned-document end-to-end reliability has not yet been established.
+- Synthetic evaluation accuracy does not establish real-world reconciliation accuracy.
+- File fingerprints detect identical bytes rather than arbitrary semantic document equivalence.
+- Business document version management is not implemented.
+- Unexpected process termination may leave unfinished PROCESSING ingestion records or RUNNING reconciliation records.
+- Automatic recovery of interrupted operations is not implemented.
+- Batch reconciliation does not guarantee a single consistent database snapshot.
+- Historical results are preserved through application behavior rather than database-enforced immutability.
+- The unresolved mapping audit does not independently verify purchase order membership.
+- Human approval transitions are not implemented.
+- REST API endpoints are not implemented.
+- Authentication and authorization are not implemented.
+- AI investigation and resolution agents are not implemented.
+
+## 16. Day 8 Deliverables
+
+- [x] Reusable application service layer.
+- [x] Production matching configuration integration.
+- [x] Persistent reconciliation execution records.
+- [x] Persistent invoice reconciliation results.
+- [x] Persistent matched items and exceptions.
+- [x] Reconciliation history retrieval.
+- [x] Idempotent document ingestion.
+- [x] SHA-256 file fingerprinting.
+- [x] Duplicate file and entity detection.
+- [x] Document conflict handling.
+- [x] Ingestion audit history.
+- [x] Failed ingestion recovery.
+- [x] Transaction management and failure isolation.
+- [x] Native PDF end-to-end integration tests.
+- [x] Complete regression verification.
+- [x] Database integrity verification.
+- [x] Application service documentation.
+- [x] Architecture documentation update.
+- [x] README update.
+- [ ] Final dependency verification.
+- [ ] Git commit, tag and remote verification.
+
+## 17. Next Development Phase
+
+### Day 9 — FastAPI Backend
+
+Planned objectives:
+
+- Introduce FastAPI and API-specific request and response schemas.
+- Implement application configuration and dependency management.
+- Implement health-check endpoints.
+- Implement document upload and ingestion endpoints.
+- Implement single-invoice and batch reconciliation endpoints.
+- Implement reconciliation result and history endpoints.
+- Implement ingestion audit retrieval endpoints.
+- Implement structured API error handling.
+- Implement API integration tests.
+- Reuse the existing application service layer without duplicating business logic.
+
+### Day 10 — AI Investigation Agent Foundation
+
+Planned objectives:
+
+- Implement read-only investigation tools.
+- Retrieve invoice, purchase order and goods receipt evidence.
+- Retrieve reconciliation exceptions and historical results.
+- Define structured tool inputs and outputs.
+- Implement a bounded tool-calling investigation loop.
+- Preserve deterministic financial calculations outside the AI agent.
+- Prevent unauthorized business record modifications.
+
+## 18. Updated Project Roadmap
+
+| Day | Development milestone | Status |
+|---|---|---|
+| 1 | Project foundation and data design | Completed |
+| 2 | Synthetic dataset generation and validation | Completed |
+| 3 | SQLite persistence layer | Completed |
+| 4 | Deterministic reconciliation engine | Completed |
+| 5 | Document processing and OCR | Completed |
+| 6 | Structured information extraction | Completed |
+| 7 | Intelligent product matching and calibration | Completed |
+| 8 | Application services and end-to-end integration | Implementation completed |
+| 9 | FastAPI backend | Pending |
+| 10 | AI investigation agent foundation | Pending |
+| 11 | Exception investigation and resolution recommendations | Pending |
+| 12 | Dashboard and human review interface | Pending |
+| 13 | Comprehensive system testing | Pending |
+| 14 | Experiments and performance evaluation | Pending |
+| 15 | Final documentation and portfolio preparation | Pending |
+| 16 | Deployment, improvements and buffer | Pending |
+
+Target MVP completion: Day 12.
+
+## 19. Git Checkpoint
+
+Planned commit message:
+
+`feat: implement application services, idempotent ingestion and reconciliation persistence`
+
+Planned Git tag:
+
+`day-8`
+
+Final commit hash, remote synchronization and clean working tree verification will be recorded after completing the Git checkpoint.
+
+## 20. Day 8 Summary
+
+Day 8 transformed ReconFlow from a collection of individually implemented processing components into an integrated application backend with reusable service interfaces, reliable document ingestion, persistent reconciliation outcomes and recoverable exception workflows.
+
+The complete automated test suite increased from 417 to 521 passing tests.
+
+All 300 synthetic reconciliation scenarios remain correctly evaluated, and all existing reconciliation summary metrics remain unchanged.
+
+The application is ready for REST API integration and subsequent AI investigation agent development.

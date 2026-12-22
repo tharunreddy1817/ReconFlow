@@ -536,3 +536,451 @@ These extensions will build on the existing document processing, product matchin
 ---
 
 Architecture milestone: Day 7 — Configurable product matching and evaluation.
+
+---
+
+# Architecture Extension — Day 8
+
+## 1. Updated system architecture
+
+ReconFlow now includes an application service layer that integrates document processing, information extraction, database persistence, intelligent product matching and deterministic financial reconciliation.
+
+```text
+                 INPUT DOCUMENTS
+        Purchase Orders | Receipts | Invoices
+                         |
+                         v
+                 APPLICATION LAYER
+                  IngestionService
+                         |
+              +----------+----------+
+              |                     |
+       File Fingerprinting    Document Processing
+       Duplicate Detection    Native PDF / OCR
+              |                     |
+              |             Information Extraction
+              |             Classification
+              |             Header Extraction
+              |             Line Item Extraction
+              |             Schema Validation
+              |                     |
+              +----------+----------+
+                         |
+                         v
+                 Database Repositories
+                         |
+                         v
+                   SQLite Database
+                         |
+                         v
+                ReconciliationService
+                         |
+              +----------+----------+
+              |                     |
+        Product Matching     Reconciliation Engine
+        Exact / Fuzzy        Business Rules
+        Semantic / Hybrid    Financial Calculations
+              |                     |
+              +----------+----------+
+                         |
+                         v
+                Reconciliation Result
+                         |
+                         v
+               Reconciliation Repository
+                         |
+                         v
+             Persistent Results and Evidence
+                         |
+                         v
+               Future API / Agent / Dashboard
+```
+
+The application services coordinate workflows without duplicating extraction algorithms, matching algorithms or financial business rules.
+
+## 2. Architectural layers
+
+| Layer | Responsibility | Implementation |
+|---|---|---|
+| Document processing | Extract text from PDFs and images | `app/document_processing/` |
+| Information extraction | Convert document text into structured entities | `app/information_extraction/` |
+| Domain schemas | Validate business entities and application results | `app/schemas/` |
+| Product matching | Resolve product identities and matching candidates | `app/matching/` |
+| Reconciliation | Execute business rules and financial calculations | `app/reconciliation/` |
+| Application services | Coordinate workflows and transactions | `app/services/` |
+| Persistence | Store and retrieve business and operational records | `app/database/` |
+| Evaluation | Measure matching and reconciliation performance | `app/evaluation/` |
+| Application entry points | Provide command-line workflows | `scripts/` |
+| Testing | Verify correctness, integration and regression behavior | `tests/` |
+
+The REST API, AI investigation agent and dashboard remain future application layers.
+
+## 3. Document ingestion sequence
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Service as IngestionService
+    participant Audit as Ingestion Repository
+    participant Extractor as Extraction Pipeline
+    participant Repo as Business Repository
+    participant DB as SQLite
+
+    Client->>Service: ingest_and_persist(file_path)
+    Service->>Audit: Create PROCESSING record
+    Audit->>DB: Persist ingestion attempt
+    Service->>Service: Snapshot file and calculate SHA-256
+    Service->>Audit: Check successful file history
+
+    alt Previously ingested identical file
+        Service->>Audit: Finalize duplicate-file status
+        Service-->>Client: SKIPPED_DUPLICATE_FILE
+    else New file
+        Service->>Extractor: Extract and validate document
+        Extractor-->>Service: Extraction result
+
+        alt Extraction failed
+            Service->>Audit: Record failure
+            Service-->>Client: FAILED
+        else Extraction succeeded
+            Service->>DB: Begin write transaction
+            Service->>Audit: Recheck file fingerprint
+            Service->>Repo: Retrieve existing entity
+
+            alt Concurrent duplicate file detected
+                Service->>Audit: Record duplicate-file status
+            else New entity
+                Service->>Repo: Insert header and line items
+                Service->>Audit: Record INGESTED
+            else Equivalent existing entity
+                Service->>Audit: Record SKIPPED_EXISTING_ENTITY
+            else Conflicting existing entity
+                Service->>Audit: Record CONFLICT
+            end
+
+            Service->>DB: Commit transaction
+            Service-->>Client: Ingestion result
+        end
+    end
+```
+
+Expected persistence failures roll back partial business records and are recorded separately as failed ingestion attempts.
+
+## 4. Reconciliation execution sequence
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Service as ReconciliationService
+    participant Repo as Reconciliation Repository
+    participant Engine as Reconciliation Engine
+    participant Matching as Product Resolver
+    participant DB as SQLite
+
+    Client->>Service: reconcile_and_persist(invoice_id)
+    Service->>Repo: Create RUNNING run
+    Repo->>DB: Persist run metadata
+    Service->>Engine: Execute reconciliation
+    Engine->>DB: Retrieve invoice, PO and receipts
+    Engine->>Matching: Resolve authorized PO items
+    Matching-->>Engine: Matching decisions
+    Engine->>Engine: Apply deterministic business rules
+    Engine->>Engine: Calculate financial impact
+    Engine-->>Service: ReconciliationResult
+
+    alt Execution and persistence succeed
+        Service->>DB: Begin transaction
+        Service->>Repo: Persist result and child records
+        Service->>Repo: Finalize COMPLETED run
+        Service->>DB: Commit transaction
+        Service-->>Client: Stored result
+    else Execution or persistence fails
+        Service->>Repo: Finalize FAILED run
+        Service-->>Client: Execution error
+    end
+```
+
+Read-only reconciliation is also supported without creating persistent runs or results.
+
+Batch reconciliation persists successful invoice results independently and records execution failures without discarding previously successful results.
+
+## 5. Updated database architecture
+
+The database now contains 13 application tables, divided into three functional groups.
+
+### Business data
+
+| Table | Responsibility |
+|---|---|
+| `suppliers` | Supplier master data |
+| `products` | Product master data |
+| `purchase_orders` | Purchase order headers |
+| `purchase_order_items` | Authorized purchase order items |
+| `goods_receipts` | Goods receipt headers |
+| `goods_receipt_items` | Received product quantities |
+| `invoices` | Supplier invoice headers |
+| `invoice_items` | Billed product quantities and prices |
+
+### Reconciliation persistence
+
+| Table | Responsibility |
+|---|---|
+| `reconciliation_runs` | Execution metadata and matching configuration |
+| `reconciliation_results` | Invoice-level reconciliation outcomes |
+| `reconciliation_matched_items` | Product matching decisions and financial calculations |
+| `reconciliation_exceptions` | Detected discrepancies and evidence |
+
+### Operational audit
+
+| Table | Responsibility |
+|---|---|
+| `document_ingestions` | Document ingestion attempts, fingerprints and outcomes |
+
+## 6. Database entity relationships
+
+```mermaid
+erDiagram
+    suppliers ||--o{ purchase_orders : receives
+    suppliers ||--o{ invoices : issues
+
+    purchase_orders ||--|{ purchase_order_items : contains
+    purchase_orders ||--o{ goods_receipts : fulfilled_by
+    purchase_orders ||--o{ invoices : billed_by
+
+    goods_receipts ||--|{ goods_receipt_items : contains
+    invoices ||--|{ invoice_items : contains
+
+    products ||--o{ purchase_order_items : identifies
+    products o|--o{ goods_receipt_items : identifies
+    products o|--o{ invoice_items : identifies
+
+    reconciliation_runs ||--o{ reconciliation_results : produces
+    invoices ||--o{ reconciliation_results : reconciled_as
+    purchase_orders ||--o{ reconciliation_results : referenced_by
+    suppliers ||--o{ reconciliation_results : referenced_by
+
+    reconciliation_results ||--o{ reconciliation_matched_items : contains
+    reconciliation_results ||--o{ reconciliation_exceptions : reports
+
+    document_ingestions {
+        string ingestion_id PK
+        string file_hash
+        string document_type
+        string entity_id
+        string status
+    }
+```
+
+The ingestion audit table references business entities logically through document type and entity identifier rather than through a single polymorphic foreign key.
+
+Reconciliation child records preserve historical line-level identifiers and supporting evidence.
+
+## 7. Document identity and idempotency
+
+ReconFlow distinguishes file identity, business entity identity and supplier invoice identity.
+
+| Identity | Identifier | Purpose |
+|---|---|---|
+| File identity | SHA-256 fingerprint | Prevent repeated ingestion of identical bytes |
+| Entity identity | Document type and entity ID | Prevent duplicate business records |
+| Supplier invoice identity | Supplier ID and invoice number | Detect potential duplicate invoices |
+
+### Ingestion decision flow
+
+```mermaid
+flowchart TD
+    A[Document upload] --> B[Calculate SHA-256]
+    B --> C{Previously successful file?}
+
+    C -->|Yes| D[Skip duplicate file]
+    C -->|No| E[Extract and validate document]
+
+    E --> F{Extraction successful?}
+    F -->|No| G[Record failed ingestion]
+    F -->|Yes| H[Begin transaction and recheck file]
+
+    H --> I{Duplicate file now exists?}
+    I -->|Yes| D
+    I -->|No| J{Entity already exists?}
+
+    J -->|No| K[Insert business entity]
+    J -->|Yes| L{Equivalent business content?}
+
+    L -->|Yes| M[Skip existing entity]
+    L -->|No| N[Record conflict]
+
+    D --> O[Finalize ingestion audit]
+    K --> O
+    M --> O
+    N --> O
+```
+
+Distinct invoice IDs with the same supplier invoice number are retained for business-level duplicate detection.
+
+The system does not silently overwrite conflicting business documents.
+
+## 8. Transaction boundaries and failure isolation
+
+| Operation | Transaction behavior |
+|---|---|
+| Initial ingestion audit | Committed before document processing |
+| Business document insertion | Header, line items and successful audit finalization committed atomically |
+| Failed ingestion | Partial business writes rolled back and failure recorded |
+| Initial reconciliation run | Committed before reconciliation execution |
+| Single reconciliation result | Result, child records and successful run finalization committed atomically |
+| Batch reconciliation | Successful invoice results persisted independently |
+| Historical retrieval | Read-only database operations |
+
+SQLite write transactions and duplicate checks reduce the risk of concurrent duplicate ingestion.
+
+Database repositories do not independently commit transactions. Application services control transaction boundaries.
+
+## 9. Separation of operational and business states
+
+ReconFlow maintains separate state models for ingestion, reconciliation execution, business reconciliation and human review.
+
+### Ingestion state
+
+```mermaid
+stateDiagram-v2
+    [*] --> PROCESSING
+    PROCESSING --> INGESTED
+    PROCESSING --> SKIPPED_DUPLICATE_FILE
+    PROCESSING --> SKIPPED_EXISTING_ENTITY
+    PROCESSING --> CONFLICT
+    PROCESSING --> FAILED
+```
+
+A retry creates a new ingestion attempt rather than overwriting a previous failed attempt.
+
+### Reconciliation execution state
+
+```mermaid
+stateDiagram-v2
+    [*] --> RUNNING
+    RUNNING --> COMPLETED
+    RUNNING --> PARTIAL
+    RUNNING --> FAILED
+```
+
+### Business reconciliation outcomes
+
+- MATCHED: No reconciliation exceptions or blocking validation issues.
+- EXCEPTION: One or more business discrepancies detected without blocking validation issues.
+- REVIEW_REQUIRED: Validation issues require human investigation.
+
+### Human review state
+
+The reconciliation schema supports PENDING, APPROVED and REJECTED review statuses.
+
+Human approval transitions and authorization controls are not yet implemented.
+
+## 10. Financial correctness and matching safety
+
+The reconciliation engine remains the authoritative component for financial calculations.
+
+Architectural safety principles include:
+
+- Financial calculations use integer-cent arithmetic.
+- Product matching scores are not treated as calibrated probabilities.
+- Product identification is separate from purchase order authorization.
+- Conflicting or unauthorized product identifiers are not silently accepted.
+- Ambiguous matching decisions require review.
+- Unknown financial differences are not automatically converted to zero.
+- Invoice-level disputed amounts are distinguished from exception-level financial differences.
+- Evaluation ground truth remains separate from operational reconciliation inputs.
+
+The production matching strategy remains FUZZY using calibrated thresholds established during Day 7.
+
+The application service layer does not alter the underlying reconciliation rules.
+
+## 11. Historical reconciliation and recovery
+
+Each persistent reconciliation execution creates a new run and result record.
+
+```text
+Invoice
+   |
+   +-- Reconciliation Run A
+   |       |
+   |       +-- Result A: EXCEPTION
+   |           Missing goods receipt
+   |
+   +-- Reconciliation Run B
+           |
+           +-- Result B: MATCHED
+               Goods receipt available
+```
+
+Historical results retain their original exceptions, evidence, matching configuration and financial calculations.
+
+This enables investigation agents and future dashboards to compare previous and current invoice outcomes.
+
+## 12. Testing architecture
+
+The testing strategy now includes four complementary levels.
+
+| Testing level | Purpose |
+|---|---|
+| Unit testing | Verify isolated functions and business rules |
+| Repository testing | Verify persistence, constraints and transaction behavior |
+| Service testing | Verify orchestration, failure handling and configuration |
+| End-to-end testing | Verify actual native PDF ingestion through reconciliation and persistence |
+
+Ground-truth evaluation independently compares reconciliation outcomes against labelled synthetic scenarios.
+
+Day 8 validation results:
+
+- 521 automated tests passed.
+- 104 new automated tests introduced.
+- 21 native PDF end-to-end integration tests passed.
+- All 300 synthetic reconciliation scenarios correctly evaluated.
+- All 330 invoices successfully processed by the baseline evaluation.
+- All 13 database tables verified.
+- Zero foreign key violations.
+- SQLite integrity check passed.
+
+## 13. Architecture readiness for future components
+
+```text
+                 PLANNED APPLICATION LAYERS
+
+             Dashboard / Human Review Interface
+                            |
+                         REST API
+                            |
+                 AI Investigation Agent
+                    Read-only Tools
+                            |
+                 EXISTING SERVICE LAYER
+                            |
+            +---------------+---------------+
+            |                               |
+     IngestionService              ReconciliationService
+            |                               |
+            +---------------+---------------+
+                            |
+                  EXISTING CORE SYSTEM
+                            |
+                         SQLite
+```
+
+Future REST API endpoints and agent tools should reuse the existing application services.
+
+The investigation agent will retrieve structured evidence and provide recommendations without replacing deterministic financial calculations.
+
+Human approval, authentication, authorization and automated resolution actions remain outside the implemented Day 8 architecture.
+
+## 14. Architectural limitations
+
+- End-to-end verification currently focuses on generated native PDFs.
+- Synthetic evaluation performance does not establish production accuracy.
+- Interrupted operations may leave unfinished ingestion or reconciliation records.
+- Batch reconciliation does not guarantee a single consistent database snapshot.
+- SQLite is suitable for the current MVP but may require reconsideration for larger concurrent workloads.
+- Historical records are preserved by application behavior rather than enforced database immutability.
+- Business document versioning is not implemented.
+- Authentication, authorization and human approval workflows are not implemented.
+- The service layer currently executes synchronously.
+
+See `docs/service_layer.md` for detailed application service interfaces and implementation behavior.

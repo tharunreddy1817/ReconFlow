@@ -703,3 +703,177 @@ See [PROJECT_STATUS.md](PROJECT_STATUS.md) for milestone-level development progr
 ---
 
 ReconFlow is an actively developed portfolio and research-oriented software project exploring applied AI, natural language processing, document understanding, backend engineering and financial operations automation.
+
+---
+
+## Application Service Layer and Reliable Persistence
+
+ReconFlow includes a reusable application service layer that integrates document ingestion, information extraction, product matching, deterministic reconciliation and database persistence.
+
+### Reliable Document Ingestion
+
+- SHA-256 file fingerprinting and idempotent ingestion.
+- Duplicate file detection, including renamed copies.
+- Canonical business entity comparison.
+- Conflicting document detection without overwriting existing records.
+- Atomic persistence of document headers and line items.
+- Preservation of distinct duplicate supplier invoices for reconciliation.
+- Failed ingestion tracking and retry support.
+- Persistent ingestion audit history.
+
+### Reconciliation Execution and History
+
+- Read-only and persistent reconciliation workflows.
+- Single-invoice and batch reconciliation.
+- Persistent matching configurations and execution metadata.
+- Historical reconciliation results.
+- Line-level matching decisions and financial calculations.
+- Structured exceptions and supporting evidence.
+- Independent persistence of successful batch results.
+- Recovery through repeated reconciliation when missing documents become available.
+
+### Application Service Usage
+
+**Document ingestion:**
+
+```python
+from app.services import IngestionService
+
+service = IngestionService()
+
+result = service.ingest_and_persist(
+    "data/documents/native/PO-00001.pdf"
+)
+
+print(result.record.status)
+print(result.record.entity_id)
+```
+
+**Invoice reconciliation and persistence:**
+
+```python
+from app.services import ReconciliationService
+
+service = ReconciliationService()
+
+service.reconcile_and_persist("INV-00028")
+
+stored = service.get_latest_result("INV-00028")
+
+print(stored.result.status)
+print(stored.result.exceptions)
+print(stored.result.total_disputed_amount_cents)
+```
+
+### Database Architecture
+
+The SQLite persistence layer contains 13 application tables:
+
+| Category | Tables |
+|---|---:|
+| Business entities and line items | 8 |
+| Reconciliation execution and results | 4 |
+| Document ingestion audit | 1 |
+| **Total** | **13** |
+
+The application services manage transaction boundaries, while database repositories handle persistence and retrieval.
+
+### End-to-End Integration Testing
+
+The system has been tested using actual generated native PDFs and isolated SQLite databases.
+
+| Integration test category | Passed |
+|---|---:|
+| Database isolation | 1 |
+| Native PDF ingestion | 3 |
+| Duplicate upload prevention | 1 |
+| Reconciliation and persistence | 4 |
+| Exception detection | 5 |
+| Exception persistence | 5 |
+| Recovery workflows | 2 |
+| **Total** | **21** |
+
+### Latest Validation Results — Day 8
+
+| Metric | Result |
+|---|---:|
+| Automated tests passed | 521 |
+| New automated tests introduced | 104 |
+| Ground-truth reconciliation scenarios | 300 |
+| Invoices processed | 330 |
+| Exception detection exact-match accuracy | 100% |
+| Reconciliation status accuracy | 100% |
+| Exception detection Micro F1 | 100% |
+| Exception detection Macro F1 | 100% |
+| Canonical product mapping accuracy | 96.91% |
+| Foreign key violations | 0 |
+| Database integrity check | Passed |
+
+The 30 incorrect canonical product mappings correspond to previously audited intentional unauthorized product rejections.
+
+All existing reconciliation baseline results were preserved after integrating the application service layer.
+
+### Reconciliation Summary
+
+| Invoice status | Count |
+|---|---:|
+| MATCHED | 120 |
+| EXCEPTION | 180 |
+| REVIEW_REQUIRED | 30 |
+| **Total** | **330** |
+
+| Exception category | Count |
+|---|---:|
+| Quantity mismatch | 45 |
+| Price mismatch | 45 |
+| Missing receipt | 30 |
+| Duplicate invoice | 60 |
+| Unmatched product | 30 |
+
+- Aggregate known disputed amount: **$1,121,867.41**
+- Invoices with unknown financial impact: **30**
+- Production matching strategy: **FUZZY**
+
+Exception counts represent invoice-level exception occurrences and are not necessarily mutually exclusive.
+
+### Running Integration Tests
+
+```bash
+python -m pytest tests/test_end_to_end.py -v
+```
+
+Run the complete automated test suite:
+
+```bash
+python -m pytest -q
+```
+
+Verify reconciliation performance:
+
+```bash
+python -m scripts.evaluate_reconciliation
+```
+
+### Additional Technical Documentation
+
+- [System Architecture](docs/architecture.md)
+- [Application Service Layer](docs/service_layer.md)
+
+### Current Limitations
+
+- Evaluation results are based on synthetic business transactions.
+- End-to-end integration coverage currently focuses on native PDFs.
+- Automatic recovery of interrupted ingestion and reconciliation operations is not yet implemented.
+- Business document version management is not yet implemented.
+- Human approval workflows, REST API endpoints and AI investigation agents remain under development.
+
+### Upcoming Development
+
+The application service layer establishes the foundation for:
+
+- FastAPI REST endpoints.
+- Document upload and reconciliation APIs.
+- Read-only AI investigation tools.
+- Evidence-based exception investigation.
+- Resolution recommendations and human approval workflows.
+- Interactive reconciliation dashboards.

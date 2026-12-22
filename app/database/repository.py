@@ -425,3 +425,35 @@ def get_all_invoice_ids(
 
     return [row["invoice_id"] for row in rows]
 
+def get_goods_receipt(
+    conn: sqlite3.Connection,
+    receipt_id: str,
+) -> GoodsReceipt | None:
+
+    row = conn.execute(
+        """
+        SELECT po_id
+        FROM goods_receipts
+        WHERE receipt_id = ?
+        """,
+        (receipt_id,),
+    ).fetchone()
+
+    if row is None:
+
+        return None
+
+    receipts = get_goods_receipts_by_po(
+        conn,
+        row["po_id"],
+    )
+
+    return next(
+        (
+            receipt
+            for receipt in receipts
+            if receipt.receipt_id == receipt_id
+        ),
+        None,
+    )
+
