@@ -242,3 +242,115 @@ Integration tests exercise actual PDF generation, native document extraction, AP
 - Extraction supports established document layouts and product identifier conventions.
 - Scanned-document OCR is not included in the default end-to-end integration suite.
 - The API is intended for local development and MVP demonstration rather than unrestricted public deployment.
+
+## Investigation API
+
+Base URL: `/api/v1`
+
+### Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| POST | /investigations | Execute and persist an investigation |
+| GET | /investigations | List investigations with filters |
+| GET | /investigations/{investigation_id} | Retrieve an investigation |
+| GET | /invoices/{invoice_id}/investigations | Retrieve invoice investigation history |
+| POST | /investigations/{investigation_id}/reviews | Submit a human review |
+| GET | /investigations/{investigation_id}/reviews | Retrieve review history |
+
+### Create Investigation
+
+POST `/api/v1/investigations`
+
+Request:
+
+```json
+{
+    "invoice_id": "INV-00028",
+    "question": "Investigate reconciliation exceptions."
+}
+```
+
+The question is optional. The invoice must exist, and a persisted reconciliation result is required for successful investigation.
+
+HTTP 201 indicates that an investigation outcome was created and persisted. The investigation status determines whether the agent successfully completed its investigation.
+
+### List Investigations
+
+GET `/api/v1/investigations`
+
+Optional query parameters:
+
+| Parameter | Description |
+|---|---|
+| status | Filter by investigation status |
+| review_status | Filter by human review status |
+| limit | Page size, between 1 and 100; default 50 |
+| offset | Number of records to skip; default 0 |
+
+Example:
+
+```text
+GET /api/v1/investigations?status=COMPLETED&review_status=PENDING&limit=20&offset=0
+```
+
+Paginated responses contain items, total, limit, and offset.
+
+### Retrieve Investigation
+
+GET `/api/v1/investigations/{investigation_id}`
+
+Returns the investigation status, validated report, reconciliation result reference, current review status, execution statistics, timestamps, and sanitized error message.
+
+Raw provider responses, tool arguments, tool results, and internal execution traces are excluded.
+
+### Retrieve Invoice Investigation History
+
+GET `/api/v1/invoices/{invoice_id}/investigations`
+
+Supports limit and offset pagination.
+
+### Submit Human Review
+
+POST `/api/v1/investigations/{investigation_id}/reviews`
+
+Request:
+
+```json
+{
+    "reviewer_id": "reviewer-001",
+    "decision": "APPROVED",
+    "comment": "Investigation evidence reviewed."
+}
+```
+
+Permitted decisions are APPROVED and REJECTED.
+
+Successful reviews return HTTP 201.
+
+Failed investigations, repeated reviews, and approval attempts involving stale evidence return HTTP 409.
+
+Approving an investigation does not authorize payment or modify the original reconciliation result.
+
+### Retrieve Review History
+
+GET `/api/v1/investigations/{investigation_id}/reviews`
+
+Returns the recorded review audit history.
+
+### HTTP Status Codes
+
+| Code | Meaning |
+|---|---|
+| 200 | Successful retrieval |
+| 201 | Investigation or review created |
+| 404 | Invoice or investigation not found |
+| 409 | Review conflict or stale evidence |
+| 422 | Invalid request or query parameters |
+| 500 | Unexpected internal service failure |
+
+### Security Notice
+
+The investigation API currently lacks authentication and role-based authorization. It is intended for local development and controlled testing.
+
+Creating an investigation using the default OpenAI provider may incur API usage costs.

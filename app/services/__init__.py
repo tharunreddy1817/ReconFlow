@@ -10,3 +10,7 @@ __all__ = [
     "IngestionService",
     "ReconciliationService",
 ]
+
+from app.services.investigation_service import (
+    InvestigationService,
+)

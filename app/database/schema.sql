@@ -470,3 +470,138 @@ ON document_ingestions(status);
 
 CREATE INDEX IF NOT EXISTS idx_ingestion_started_at
 ON document_ingestions(started_at);
+
+-- ==========================================
+-- Investigation Persistence
+-- ==========================================
+
+-- 14. Investigations
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+    idx_reconciliation_result_invoice_unique
+ON reconciliation_results(result_id, invoice_id);
+
+
+CREATE TABLE IF NOT EXISTS investigations (
+
+    investigation_id TEXT PRIMARY KEY NOT NULL,
+
+    invoice_id TEXT NOT NULL,
+
+    reconciliation_result_id TEXT,
+
+    question TEXT,
+
+    status TEXT NOT NULL CHECK (
+        status IN (
+            'COMPLETED',
+            'EVIDENCE_UNAVAILABLE',
+            'EXECUTION_FAILED',
+            'LIMIT_REACHED',
+            'INVALID_RESPONSE',
+            'VALIDATION_FAILED',
+            'INTERNAL_ERROR'
+        )
+    ),
+
+    report_json TEXT,
+
+    execution_json TEXT,
+
+    review_status TEXT CHECK (
+        review_status IN (
+            'PENDING',
+            'APPROVED',
+            'REJECTED'
+        )
+    ),
+
+    error_message TEXT,
+
+    created_at TEXT NOT NULL,
+
+    completed_at TEXT NOT NULL,
+
+    FOREIGN KEY (invoice_id)
+        REFERENCES invoices(invoice_id),
+
+    FOREIGN KEY (reconciliation_result_id, invoice_id)
+        REFERENCES reconciliation_results(
+            result_id, invoice_id
+        ),
+
+    CHECK (
+        (
+            status = 'COMPLETED'
+            AND reconciliation_result_id IS NOT NULL
+            AND report_json IS NOT NULL
+            AND execution_json IS NOT NULL
+            AND review_status IS NOT NULL
+            AND error_message IS NULL
+        )
+        OR
+        (
+            status != 'COMPLETED'
+            AND report_json IS NULL
+            AND review_status IS NULL
+            AND error_message IS NOT NULL
+        )
+    ),
+
+    CHECK (
+        report_json IS NULL
+        OR json_valid(report_json)
+    ),
+
+    CHECK (
+        execution_json IS NULL
+        OR json_valid(execution_json)
+    )
+);
+
+
+-- 15. Investigation Reviews
+
+CREATE TABLE IF NOT EXISTS investigation_reviews (
+
+    review_id TEXT PRIMARY KEY NOT NULL,
+
+    investigation_id TEXT NOT NULL UNIQUE,
+
+    reviewer_id TEXT NOT NULL CHECK (
+        length(trim(reviewer_id)) > 0
+    ),
+
+    previous_status TEXT NOT NULL CHECK (
+        previous_status = 'PENDING'
+    ),
+
+    decision TEXT NOT NULL CHECK (
+        decision IN ('APPROVED', 'REJECTED')
+    ),
+
+    comment TEXT,
+
+    reviewed_at TEXT NOT NULL,
+
+    FOREIGN KEY (investigation_id)
+        REFERENCES investigations(investigation_id)
+);
+
+
+-- Investigation indexes
+
+CREATE INDEX IF NOT EXISTS idx_investigations_invoice
+ON investigations(invoice_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_investigations_result
+ON investigations(reconciliation_result_id);
+
+CREATE INDEX IF NOT EXISTS idx_investigations_status
+ON investigations(status);
+
+CREATE INDEX IF NOT EXISTS idx_investigations_review
+ON investigations(review_status);
+
+CREATE INDEX IF NOT EXISTS idx_investigations_created
+ON investigations(created_at);

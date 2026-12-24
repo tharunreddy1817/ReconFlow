@@ -38,6 +38,9 @@ from app.agent.tools.base import (
     ToolError,
 )
 
+from app.agent.report_prompts import (
+    build_structured_system_prompt,
+)
 
 class AgentExecutor:
 
@@ -174,6 +177,8 @@ class AgentExecutor:
     def investigate(
         self,
         request: InvestigationRequest,
+        *,
+        structured: bool = False,
     ) -> AgentExecution:
 
         execution = AgentExecution(
@@ -211,8 +216,16 @@ class AgentExecutor:
                 registry.scope,
             )
 
-            tool_specs = registry.get_tool_specs()
+            if structured:
 
+                messages[0]["content"] = (
+                    build_structured_system_prompt(
+                        messages[0]["content"]
+                    )
+                )
+
+            tool_specs = registry.get_tool_specs()
+            
             for step_number in range(
                 1,
                 self._config.max_steps + 1,

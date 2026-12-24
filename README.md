@@ -986,3 +986,92 @@ The agent uses registered read-only tools, strict argument validation, investiga
 Financial calculations remain controlled by the deterministic reconciliation engine. Generated recommendations are advisory and require human review.
 
 See [Agent Architecture](docs/AGENT_ARCHITECTURE.md) for implementation details and current limitations.
+
+## Structured AI Investigation and Human Review
+
+ReconFlow extends deterministic invoice reconciliation with an AI-assisted investigation workflow that analyzes exceptions, retrieves supporting evidence, and recommends resolution actions for human approval.
+
+### Key Features
+
+- **Structured Investigation Reports:** Converts LLM responses into strictly validated Pydantic models containing findings, evidence references, recommendations, and uncertainties.
+- **Evidence Validation:** Verifies that findings reference successful tool calls and match persisted reconciliation results.
+- **Resolution Policies:** Restricts recommended actions according to the detected exception type.
+- **Financial Integrity:** Preserves deterministic financial calculations and prevents AI-generated financial overrides.
+- **Investigation Persistence:** Stores successful and failed investigations, structured reports, execution traces, and timestamps.
+- **Human Review:** Supports approval and rejection with transactional audit history.
+- **Stale Evidence Protection:** Prevents approval of investigations based on outdated reconciliation results.
+- **Secure API Responses:** Excludes raw execution traces and sanitizes internal error messages.
+
+### Investigation Workflow
+
+```text
+Reconciliation Result
+        |
+        v
+Bounded AI Investigation Agent
+        |
+        v
+Authorized Evidence Retrieval
+        |
+        v
+Structured Investigation Draft
+        |
+        v
+Evidence and Resolution Validation
+        |
+        v
+Validated Investigation Report
+        |
+        v
+Database Persistence
+        |
+        v
+Human Review
+   /         \
+Approved    Rejected
+```
+
+### Investigation API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/investigations` | Execute an investigation |
+| GET | `/api/v1/investigations` | List and filter investigations |
+| GET | `/api/v1/investigations/{id}` | Retrieve an investigation |
+| GET | `/api/v1/invoices/{id}/investigations` | Retrieve invoice investigation history |
+| POST | `/api/v1/investigations/{id}/reviews` | Submit a human review |
+| GET | `/api/v1/investigations/{id}/reviews` | Retrieve review audit history |
+
+### Testing and Reliability
+
+The investigation workflow is covered by unit, repository, service, API, security, and end-to-end integration tests.
+
+End-to-end tests exercise the actual application pipeline using scripted LLM responses, enabling reproducible testing without external API dependencies.
+
+Verified scenarios include:
+
+- Successful exception investigations.
+- Fabricated evidence and invalid recommendations.
+- Unauthorized tool calls and cross-invoice access.
+- Malformed provider responses and execution limits.
+- Stale reconciliation evidence.
+- Human review conflicts and transactional consistency.
+- Financial record integrity.
+
+### Design Principles
+
+- Deterministic reconciliation remains the authoritative source of financial information.
+- AI assists investigation and decision-making rather than executing financial transactions.
+- Resolution recommendations require human review.
+- Investigation approval does not authorize invoice payment.
+- Evidence provenance, financial consistency, and auditability are enforced throughout the workflow.
+
+### Current Limitations
+
+ReconFlow is currently intended for controlled development and evaluation. Authentication, role-based authorization, comprehensive live LLM evaluation, and independent natural-language claim verification remain future improvements.
+
+### Additional Documentation
+
+- [Agent Architecture](docs/AGENT_ARCHITECTURE.md)
+- [Investigation Workflow](docs/INVESTIGATION_WORKFLOW.md)
+- [API Documentation](docs/API.md)

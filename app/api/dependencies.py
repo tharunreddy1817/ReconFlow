@@ -10,6 +10,9 @@ from app.database.connection import DB_PATH, get_connection
 from app.services.ingestion_service import IngestionService
 from app.services.reconciliation_service import ReconciliationService
 
+from app.services.investigation_service import (
+    InvestigationService,
+)
 
 def get_db_path() -> Path:
     return Path(DB_PATH)
@@ -58,4 +61,18 @@ IngestionServiceDependency = Annotated[
 ReconciliationServiceDependency = Annotated[
     ReconciliationService,
     Depends(get_reconciliation_service),
+]
+
+def get_investigation_service(
+    db_path: DatabasePath,
+) -> InvestigationService:
+
+    return InvestigationService(
+        db_path=db_path
+    )
+
+
+InvestigationServiceDependency = Annotated[
+    InvestigationService,
+    Depends(get_investigation_service),
 ]

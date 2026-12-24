@@ -22,6 +22,10 @@ from app.api.exceptions import (
     register_exception_handlers,
 )
 
+from app.api.routes.investigations import (
+    router as investigations_router,
+)
+
 def create_app(
     db_path: str | Path = DB_PATH,
 ) -> FastAPI:
@@ -68,6 +72,11 @@ def create_app(
 
     app.include_router(
         reconciliation_router,
+        prefix="/api/v1",
+    )
+
+    app.include_router(
+        investigations_router,
         prefix="/api/v1",
     )
 

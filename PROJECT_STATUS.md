@@ -2117,3 +2117,50 @@ Implement the foundational AI agent infrastructure required to investigate invoi
 Day 11 — Exception Investigation and Resolution Agent
 
 The next milestone will focus on structured investigation reports, evidence-grounded findings, financial consistency checks and actionable resolution recommendations for human review.
+
+## Day 11 — Structured AI Investigation and Human Review
+
+**Status:** Completed
+
+### Implemented
+
+- Strict structured investigation report models.
+- Evidence reference and reconciliation snapshot validation.
+- Exception-specific resolution policies.
+- Mandatory exception coverage and human review safeguards.
+- Structured agent execution mode with backward compatibility.
+- Investigation orchestration and controlled failure outcomes.
+- Investigation persistence and retrieval.
+- Transactional human review and audit history.
+- Stale reconciliation evidence detection.
+- Investigation application service.
+- Six REST API endpoints.
+- Filtered and consistent paginated investigation retrieval.
+- Public response schemas with sanitized errors and execution statistics.
+- End-to-end integration and security tests.
+
+### Verification
+
+- Investigation report model tests passed.
+- Evidence and resolution policy validation tests passed.
+- Structured investigation orchestration tests passed.
+- Investigation repository and transaction tests passed.
+- Investigation service tests passed.
+- All 50 investigation API tests passed.
+- End-to-end investigation tests passed.
+- Complete regression suite passed.
+
+### Architecture Decisions
+
+- The deterministic reconciliation engine remains the financial authority.
+- The LLM generates structured findings and recommendations only.
+- Investigation evidence must reference actual successful tool calls.
+- Financial totals are derived from persisted reconciliation results.
+- Failed investigations cannot enter the human approval workflow.
+- Human approval does not modify reconciliation results or authorize payment.
+- Raw execution traces remain internal.
+- Automated integration tests use scripted providers without external LLM requests.
+
+### Outcome
+
+ReconFlow now supports a complete backend workflow from document ingestion and deterministic reconciliation through AI-assisted exception investigation, validated resolution recommendations, persistent investigation history, and human review.
