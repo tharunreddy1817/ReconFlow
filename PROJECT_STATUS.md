@@ -2043,6 +2043,77 @@ Expose ReconFlow's application services through a structured REST API and verify
 - Document extraction relies on established layouts and identifier conventions.
 - Scanned-document OCR is excluded from the default end-to-end integration suite.
 
+## Day 10 — AI Agent Fundamentals and Investigation Tools
+
+**Status:** Completed
+
+### Objective
+
+Implement the foundational AI agent infrastructure required to investigate invoice reconciliation exceptions through controlled financial evidence retrieval.
+
+### Completed Tasks
+
+- 10.1 — Reviewed existing application interfaces and agent architecture requirements.
+- 10.2 — Implemented agent execution models and configuration.
+- 10.3 — Implemented eight read-only investigation tools.
+- 10.4 — Implemented strict tool argument schemas, tool registry and investigation scope enforcement.
+- 10.5 — Implemented the LLM provider abstraction, OpenAI integration and mock provider.
+- 10.6 — Implemented the bounded agent execution loop, investigation prompts, token accounting and CLI.
+- 10.7 — Implemented integration testing and security validation.
+- 10.8 — Completed architecture documentation, final validation and Git checkpoint.
+
+### Key Deliverables
+
+- Provider-independent agent execution infrastructure.
+- Eight registered financial investigation tools.
+- Strict validation of model-generated tool arguments.
+- Invoice, purchase order and supplier scope enforcement.
+- Read-only financial database access.
+- Iterative tool calling and evidence feedback.
+- Configurable execution and resource limits.
+- Investigation execution traces.
+- Offline and optional live investigation CLI.
+- Agent architecture documentation.
+
+### Security Controls
+
+- Explicit tool allowlisting.
+- Rejection of unauthorized record identifiers.
+- Rejection of unexpected tool arguments.
+- Read-only database connections.
+- Bounded history retrieval and tool result sizes.
+- Sanitized execution errors.
+- Environment-based credential management.
+- Simulated prompt injection validation.
+- Database immutability verification.
+
+### Validation Results
+
+| Metric | Result |
+|---|---|
+| Registered investigation tools | 8 |
+| LLM provider implementations | 2 |
+| Agent-related tests | 243 passed |
+| Complete regression suite | 940 passed |
+| Agent integration tests | 8 passed |
+| Agent security tests | 42 passed |
+| Dependency compatibility | Passed |
+| Database integrity | Passed |
+| Foreign key violations | Passed |
+| Database immutability test | Passed |
+
+### Current Limitations
+
+- Investigation responses are unstructured.
+- Claim-level evidence verification is not implemented.
+- Persisted reconciliation results may become outdated.
+- Offline tests do not establish live LLM reasoning accuracy.
+- Execution deadlines are cooperative rather than hard cancellation limits.
+- Investigation scope enforcement does not provide application-level authentication.
+- Investigation persistence and API endpoints remain future work.
+
 ### Next Milestone
 
-Day 10 — AI-powered exception investigation and evidence-based resolution recommendations.
+Day 11 — Exception Investigation and Resolution Agent
+
+The next milestone will focus on structured investigation reports, evidence-grounded findings, financial consistency checks and actionable resolution recommendations for human review.

@@ -1,0 +1,13 @@
+{
+    "provider": "openai",
+    "model_name": "gpt-4.1-mini",
+    "max_steps": 8,
+    "max_tool_calls": 20,
+    "max_output_tokens": 2000,
+    "timeout_seconds": 60,
+    "max_retries": 2,
+    "max_history_records": 20,
+    "max_tool_result_chars": 30000,
+    "max_execution_seconds": 180,
+    "max_total_tokens": 50000
+}

@@ -946,3 +946,43 @@ The integration suite validates real PDF ingestion, structured extraction, finan
 ```powershell
 python -m pytest -q
 ```
+
+## AI Investigation Agent
+
+ReconFlow includes a tool-calling investigation agent that retrieves financial evidence and assists with invoice reconciliation exception analysis.
+
+### Capabilities
+
+- Retrieve invoices, purchase orders and goods receipts.
+- Inspect previous invoices and supplier transaction history.
+- Retrieve persisted matching and reconciliation evidence.
+- Access advisory reconciliation guidelines.
+- Perform multi-step investigations through controlled tool calling.
+- Record tool requests, evidence and execution metadata.
+- Enforce investigation scope and configurable execution limits.
+
+### Offline Investigation
+
+Run an investigation without an API key:
+
+```powershell
+python -m scripts.run_agent_investigation --mode mock
+```
+
+### Live Investigation
+
+Configure OPENAI_API_KEY in a local .env file and run:
+
+```powershell
+python -m scripts.run_agent_investigation --mode live --invoice-id YOUR_INVOICE_ID
+```
+
+Live execution requires separate API access. Only synthetic financial records should be used for development testing.
+
+### Security
+
+The agent uses registered read-only tools, strict argument validation, investigation scope enforcement and bounded execution.
+
+Financial calculations remain controlled by the deterministic reconciliation engine. Generated recommendations are advisory and require human review.
+
+See [Agent Architecture](docs/AGENT_ARCHITECTURE.md) for implementation details and current limitations.
