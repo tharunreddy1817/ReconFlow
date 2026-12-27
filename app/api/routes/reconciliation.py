@@ -32,6 +32,21 @@ from app.schemas.reconciliation_persistence import (
     StoredReconciliationResult,
 )
 
+from app.schemas.dashboard import (
+    ReconciliationSummary,
+)
+
+from app.schemas.reconciliation import (
+    ReconciliationStatus,
+)
+
+from app.database.reconciliation_repository import (
+    list_latest_reconciliation_results,
+    count_latest_reconciliation_results,
+    list_reconciliation_runs,
+    count_reconciliation_runs,
+    get_reconciliation_summary,
+)
 
 router = APIRouter(
     prefix="/reconciliation",
@@ -119,6 +134,136 @@ def reconcile_single_invoice(
         invoice_id,
     )
 
+
+@router.get(
+    "/results",
+    response_model=PaginatedResponse[
+        StoredReconciliationResult
+    ],
+)
+def retrieve_latest_results(
+    conn: DatabaseDependency,
+    status: ReconciliationStatus | None = None,
+    limit: Annotated[
+        int,
+        Query(ge=1, le=100),
+    ] = 50,
+    offset: Annotated[
+        int,
+        Query(ge=0),
+    ] = 0,
+) -> PaginatedResponse[StoredReconciliationResult]:
+
+    conn.execute("BEGIN")
+
+    try:
+
+        total = count_latest_reconciliation_results(
+            conn,
+            status=status,
+        )
+
+        results = list_latest_reconciliation_results(
+            conn,
+            status=status,
+            limit=limit,
+            offset=offset,
+        )
+
+    finally:
+
+        conn.rollback()
+
+    return PaginatedResponse[
+        StoredReconciliationResult
+    ](
+        items=results,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+@router.get(
+    "/runs",
+    response_model=PaginatedResponse[
+        ReconciliationRun
+    ],
+)
+def retrieve_reconciliation_runs(
+    conn: DatabaseDependency,
+    limit: Annotated[
+        int,
+        Query(ge=1, le=100),
+    ] = 50,
+    offset: Annotated[
+        int,
+        Query(ge=0),
+    ] = 0,
+) -> PaginatedResponse[ReconciliationRun]:
+
+    conn.execute("BEGIN")
+
+    try:
+
+        total = count_reconciliation_runs(conn)
+
+        runs = list_reconciliation_runs(
+            conn,
+            limit=limit,
+            offset=offset,
+        )
+
+    finally:
+
+        conn.rollback()
+
+    public_runs = []
+
+    for run in runs:
+
+        if run.error_message is not None:
+
+            run = run.model_copy(
+                update={
+                    "error_message": (
+                        f"{run.failed_invoices} invoice(s) "
+                        "could not be reconciled."
+                    )
+                }
+            )
+
+        public_runs.append(run)
+
+    return PaginatedResponse[
+        ReconciliationRun
+    ](
+        items=public_runs,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+@router.get(
+    "/summary",
+    response_model=ReconciliationSummary,
+)
+def retrieve_reconciliation_summary(
+    conn: DatabaseDependency,
+) -> ReconciliationSummary:
+
+    conn.execute("BEGIN")
+
+    try:
+
+        summary = get_reconciliation_summary(
+            conn
+        )
+
+    finally:
+
+        conn.rollback()
+
+    return summary
 
 # ------------------------------------------
 # Latest reconciliation result

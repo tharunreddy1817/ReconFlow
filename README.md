@@ -1075,3 +1075,241 @@ ReconFlow is currently intended for controlled development and evaluation. Authe
 - [Agent Architecture](docs/AGENT_ARCHITECTURE.md)
 - [Investigation Workflow](docs/INVESTIGATION_WORKFLOW.md)
 - [API Documentation](docs/API.md)
+
+## Interactive Reconciliation Dashboard
+
+ReconFlow includes a Streamlit-based dashboard that integrates document ingestion, financial reconciliation, AI-assisted exception investigation and human review into a unified application.
+
+The dashboard communicates with the FastAPI backend through a reusable HTTP client, preserving separation between presentation, business logic and database persistence.
+
+### Dashboard Workspaces
+
+| Workspace | Capabilities |
+|---|---|
+| Overview | Operational metrics, financial summaries, reconciliation coverage and exception distributions |
+| Documents | Document upload, ingestion outcomes, duplicate detection and ingestion history |
+| Reconciliation | Individual and batch reconciliation, financial exceptions, matching evidence and execution history |
+| AI Investigations | Exception investigation, validated reports, evidence references, recommendations and investigation history |
+| Human Review | Pending review queues, approval, rejection and persistent audit history |
+
+### Dashboard Architecture
+
+```mermaid
+flowchart TD
+    A[Streamlit Dashboard] --> B[Reusable REST API Client]
+    B --> C[FastAPI Backend]
+    C --> D[Document Ingestion Service]
+    C --> E[Reconciliation Service]
+    C --> F[Investigation Service]
+    D --> G[Document Processing and Extraction]
+    E --> H[Product Matching and Financial Rules]
+    F --> I[Bounded AI Investigation Agent]
+    I --> J[Evidence and Resolution Validation]
+    D --> K[Database Repositories]
+    E --> K
+    F --> K
+    K --> L[SQLite Database]
+```
+
+The dashboard does not directly access the database or perform financial reconciliation calculations.
+
+### Operational Analytics
+
+The Overview workspace provides aggregate metrics calculated from persisted reconciliation results.
+
+- Total, reconciled and unreconciled invoices.
+- Reconciliation coverage.
+- Matched, exception and review-required invoice counts.
+- Aggregate invoice amounts.
+- Known disputed financial amounts.
+- Invoices with unknown financial impact.
+- Exception category distributions.
+- Investigation and pending review counts.
+- Recent reconciliation execution history.
+
+Analytics use the latest eligible reconciliation result for each invoice to prevent historical results from inflating aggregate metrics.
+
+### Reconciliation Management
+
+Users can execute reconciliation for individual invoices, selected invoice groups or the complete invoice dataset.
+
+The dashboard displays:
+
+- Reconciliation status and financial impact.
+- Structured financial exceptions.
+- Expected and actual financial values.
+- Product matching decisions and confidence scores.
+- Supporting purchase order, goods receipt and invoice references.
+- Historical reconciliation results.
+- Batch execution outcomes.
+
+Batch reconciliation requires explicit user confirmation.
+
+### AI-Assisted Investigation
+
+Invoices containing exceptions or requiring manual review can be investigated through the dashboard.
+
+The investigation interface presents:
+
+- Current reconciliation context.
+- Structured investigation summaries.
+- Exception-specific findings.
+- Supporting evidence references.
+- Possible causes and uncertainties.
+- Policy-constrained resolution recommendations.
+- Tool execution and token usage statistics.
+- Persistent investigation history.
+
+Investigation reports are validated by the backend before being made available for human review.
+
+### Human Review and Auditability
+
+Completed investigations can be approved or rejected through a dedicated human review workspace.
+
+The review workflow includes:
+
+- Pending investigation queues.
+- Structured report and evidence inspection.
+- Reviewer identifiers and optional comments.
+- Explicit submission confirmation.
+- Persistent review decisions and timestamps.
+- Review audit consistency checks.
+- Stale evidence protection.
+- Recovery controls for uncertain submission outcomes.
+
+Approval represents acceptance of an investigation report and its advisory recommendations. It does not automatically execute corrective actions, modify financial records or authorize invoice payments.
+
+### Additional REST API Endpoints
+
+The dashboard is supported by additional paginated retrieval and analytics endpoints.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/invoices` | Retrieve invoice summaries |
+| GET | `/api/v1/reconciliation/results` | Retrieve latest reconciliation results |
+| GET | `/api/v1/reconciliation/runs` | Retrieve reconciliation execution history |
+| GET | `/api/v1/reconciliation/summary` | Retrieve aggregate reconciliation metrics |
+
+The application currently exposes 21 REST API endpoints.
+
+### Running the Dashboard
+
+Install the project dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Initialize and populate the database using the Quick Start instructions above.
+
+Start the FastAPI backend in the first terminal:
+
+```powershell
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Start the Streamlit dashboard in a second terminal:
+
+```powershell
+python -m streamlit run dashboard/main.py --server.address 127.0.0.1
+```
+
+| Application | URL |
+|---|---|
+| Streamlit Dashboard | http://127.0.0.1:8501 |
+| FastAPI Documentation | http://127.0.0.1:8000/docs |
+| Backend Health Endpoint | http://127.0.0.1:8000/health |
+
+The backend URL can be configured through the `RECONFLOW_API_BASE_URL` environment variable.
+
+Live AI investigations require valid provider credentials and available API credits.
+
+### Dashboard Technology Stack
+
+| Component | Technology |
+|---|---|
+| Interactive Dashboard | Streamlit |
+| REST API | FastAPI |
+| ASGI Server | Uvicorn |
+| HTTP Communication | Requests |
+| Data Presentation | Pandas |
+| Visualization | Streamlit, Altair |
+| Application Persistence | SQLite |
+| UI Interaction Testing | Streamlit AppTest |
+| API Integration Testing | FastAPI TestClient, HTTPX |
+| Automated Testing | Pytest |
+
+### End-to-End Testing
+
+Dashboard integration tests exercise the complete application workflow using the real API client, FastAPI routes, application services, reconciliation engine, investigation pipeline and isolated SQLite databases.
+
+Successful AI investigation tests use scripted provider responses to ensure deterministic and reproducible execution without external API dependencies.
+
+Verified integration scenarios include document ingestion, duplicate protection, financial discrepancy detection, reconciliation history, validated investigations, human review, stale evidence rejection, mutation recovery and financial record integrity.
+
+Run the dashboard integration tests:
+
+```powershell
+python -m pytest tests/test_dashboard_e2e.py -q
+```
+
+Run all dashboard tests:
+
+```powershell
+python -m pytest tests -k dashboard -q
+```
+
+Run the complete automated test suite:
+
+```powershell
+python -m pytest -q
+```
+
+### Latest Validation Results — Day 12
+
+| Metric | Result |
+|---|---:|
+| Total automated tests passed | 1,599 |
+| Backend tests passed | 1,154 |
+| Dashboard unit and interaction tests passed | 352 |
+| Dashboard end-to-end integration tests passed | 93 |
+| REST API endpoints | 21 |
+| Dashboard workspaces | 5 |
+| Synthetic reconciliation scenarios | 300 |
+| Invoices evaluated | 330 |
+| Exception detection accuracy | 100.00% |
+| Reconciliation status accuracy | 100.00% |
+| Exception detection Micro F1 | 100.00% |
+| Exception detection Macro F1 | 100.00% |
+| Canonical product mapping accuracy | 96.91% |
+| Foreign key violations | 0 |
+| Database integrity check | Passed |
+
+All financial reconciliation baseline metrics were preserved after dashboard integration.
+
+Reported evaluation metrics are based on controlled synthetic datasets and should not be interpreted as real-world production accuracy.
+
+### Reliability and Safety
+
+- Centralized API communication and error handling.
+- Configurable connection and operation timeouts.
+- No automatic retry of financial or review mutation requests.
+- Explicit confirmation for batch reconciliation and human review.
+- Persistent backend state as the authoritative source of application data.
+- Conservative handling of unknown financial impact.
+- Immutable investigation reports and separate review audit records.
+- Financial record integrity during AI investigation and human review.
+
+### Current Limitations
+
+The dashboard is intended for controlled local development and evaluation.
+
+Live LLM investigation verification remains pending because of insufficient provider API credits. Successful investigation and review integration tests have been completed using scripted provider responses.
+
+Authentication, role-based authorization, asynchronous background execution and production deployment remain future improvements.
+
+### Additional Documentation
+
+- [Dashboard Architecture](docs/dashboard_architecture.md)
+- [Dashboard Usage](docs/dashboard_usage.md)
+- [Project Development Progress](PROJECT_STATUS.md)

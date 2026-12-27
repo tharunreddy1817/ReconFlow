@@ -1,6 +1,7 @@
 import sqlite3
 
 from pathlib import Path
+from contextlib import closing
 
 import pytest
 
@@ -13,12 +14,80 @@ from app.agent.tools.base import (
 from app.database.repository import (
     get_all_invoice_ids,
     get_invoice,
+    insert_supplier,
+    insert_product,
 )
 
 from app.database.reconciliation_repository import (
     get_latest_reconciliation_result,
 )
 
+from copy import deepcopy
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+from app.database.connection import get_connection
+
+from app.schemas.supplier import Supplier
+from app.schemas.product import Product
+
+from scripts import generate_documents
+
+from typing import Any
+
+import httpx
+import requests
+
+from dashboard.api_client import ReconFlowAPIClient
+from dashboard.config import DashboardConfig
+
+from streamlit.testing.v1 import AppTest
+
+from app.agent.providers.mock_provider import MockProvider
+
+from app.api.dependencies import (
+    get_investigation_service,
+)
+
+from app.services.investigation_service import (
+    InvestigationService,
+)
+
+def reset_investigation_test_data(
+    db_path: Path,
+    source_path: Path,
+) -> None:
+
+    db_path = Path(db_path).resolve()
+    source_path = Path(source_path).resolve()
+
+    if db_path == source_path:
+
+        raise RuntimeError(
+            "Cannot reset the source database"
+        )
+
+    with closing(
+        sqlite3.connect(db_path)
+    ) as conn:
+
+        conn.execute("PRAGMA foreign_keys = ON")
+
+        with conn:
+
+            conn.execute(
+                "DELETE FROM investigation_reviews"
+            )
+
+            conn.execute(
+                "DELETE FROM investigations"
+            )
+
+            assert not conn.execute(
+                "PRAGMA foreign_key_check"
+            ).fetchall()
 
 @pytest.fixture(scope="session")
 def agent_integration_db(tmp_path_factory):
@@ -59,8 +128,11 @@ def agent_integration_db(tmp_path_factory):
 
             destination.close()
 
+    reset_investigation_test_data(
+        db_path=destination_db,
+        source_path=source_db
+    )
     return destination_db
-
 
 @pytest.fixture
 def agent_integration_config():
@@ -108,9 +180,7 @@ def agent_other_invoice(
     agent_invoice,
 ):
 
-    with read_only_connection(
-        agent_integration_db
-    ) as conn:
+    with read_only_connection(agent_integration_db) as conn:
 
         for invoice_id in get_all_invoice_ids(conn):
 
@@ -168,3 +238,460 @@ def agent_reconciled_invoice(
         "No persisted reconciliation results found. "
         "Run batch reconciliation before integration testing."
     )
+
+@pytest.fixture
+def integration_db_path(tmp_path):
+
+    return tmp_path / "integration.db"
+
+@pytest.fixture
+def integration_client(integration_db_path):
+
+    app = create_app(
+        db_path=integration_db_path
+    )
+
+    with TestClient(app) as client:
+
+        with closing(
+            get_connection(integration_db_path)
+        ) as conn:
+
+            with conn:
+
+                supplier = Supplier(
+                    supplier_id="SUP-001",
+                    supplier_name="Test Supplier",
+                    email="supplier@example.com",
+                    address="Test Address",
+                )
+
+                product = Product(
+                    product_id="PRD-001",
+                    sku="SKU-001",
+                    product_name="Industrial Bearing",
+                    category="Industrial",
+                    unit_price_cents=5000,
+                    unit_of_measure="EA",
+                )
+
+                insert_supplier(
+                    conn,
+                    supplier,
+                )
+
+                insert_product(
+                    conn,
+                    product,
+                )
+
+        yield client
+
+@pytest.fixture
+def transaction_data():
+
+    supplier = {
+        "supplier_id": "SUP-001",
+        "supplier_name": "Test Supplier",
+    }
+
+    purchase_order = {
+        "po_id": "PO-001",
+        "supplier_id": "SUP-001",
+        "order_date": "2026-12-01",
+        "currency": "USD",
+        "total_amount_cents": 50000,
+        "items": [
+            {
+                "po_item_id": "POI-001",
+                "product_id": "PRD-001",
+                "description": "Industrial Bearing",
+                "quantity_ordered": 10,
+                "unit_price_cents": 5000,
+                "unit_of_measure": "EA",
+                "line_total_cents": 50000,
+            }
+        ],
+    }
+
+    goods_receipt = {
+        "receipt_id": "GR-001",
+        "po_id": "PO-001",
+        "receipt_date": "2026-12-05",
+        "items": [
+            {
+                "receipt_item_id": "GRI-001",
+                "product_id": "PRD-001",
+                "description": "Industrial Bearing",
+                "quantity_received": 10,
+                "unit_of_measure": "EA",
+            }
+        ],
+    }
+
+    invoice = {
+        "invoice_id": "INV-001",
+        "invoice_number": "SUP-INV-001",
+        "po_id": "PO-001",
+        "supplier_id": "SUP-001",
+        "invoice_date": "2026-12-06",
+        "currency": "USD",
+        "total_amount_cents": 50000,
+        "items": [
+            {
+                "invoice_item_id": "INVI-001",
+                "product_id": "PRD-001",
+                "description": "Industrial Bearing",
+                "quantity_billed": 10,
+                "unit_price_cents": 5000,
+                "unit_of_measure": "EA",
+                "line_total_cents": 50000,
+            }
+        ],
+    }
+
+    return {
+        "supplier": supplier,
+        "purchase_order": purchase_order,
+        "goods_receipt": goods_receipt,
+        "invoice": invoice,
+    }
+
+@pytest.fixture
+def generate_test_documents(
+    tmp_path,
+    monkeypatch,
+    transaction_data,
+):
+
+    output_dir = tmp_path / "documents"
+
+    monkeypatch.setattr(
+        generate_documents,
+        "OUTPUT_DIR",
+        output_dir,
+    )
+
+    def generate(
+        quantity_billed: int = 10,
+        invoice_unit_price_cents: int = 5000,
+        quantity_received: int = 10,
+        include_receipt: bool = True,
+    ):
+
+        data = deepcopy(transaction_data)
+
+        invoice = data["invoice"]
+
+        invoice_item = invoice["items"][0]
+
+        invoice_item["quantity_billed"] = (
+            quantity_billed
+        )
+
+        invoice_item["unit_price_cents"] = (
+            invoice_unit_price_cents
+        )
+
+        line_total = (
+            quantity_billed
+            * invoice_unit_price_cents
+        )
+
+        invoice_item["line_total_cents"] = (
+            line_total
+        )
+
+        invoice["total_amount_cents"] = (
+            line_total
+        )
+
+        receipt = data["goods_receipt"]
+
+        receipt["items"][0][
+            "quantity_received"
+        ] = quantity_received
+
+        generate_documents.generate_purchase_order_pdf(
+            data["purchase_order"],
+            data["supplier"],
+        )
+
+        generate_documents.generate_invoice_pdf(
+            invoice,
+            data["supplier"],
+        )
+
+        paths = {
+            "purchase_order": (
+                output_dir / "PO-001.pdf"
+            ),
+            "invoice": (
+                output_dir / "INV-001.pdf"
+            ),
+        }
+
+        if include_receipt:
+
+            generate_documents.generate_goods_receipt_pdf(
+                receipt
+            )
+
+            paths["goods_receipt"] = (
+                output_dir / "GR-001.pdf"
+            )
+
+        return paths
+
+    return generate
+
+@pytest.fixture
+def dashboard_app_factory(
+    dashboard_integration_client,
+    monkeypatch,
+):
+
+    dashboard_path = (
+        Path(__file__).resolve().parents[1]
+        / "dashboard"
+        / "main.py"
+    )
+
+    def create_client(*args, **kwargs):
+
+        return dashboard_integration_client
+
+    monkeypatch.setattr(
+        "dashboard.api_client.ReconFlowAPIClient",
+        create_client,
+    )
+
+    def create_dashboard(
+        view: str = "Overview",
+    ):
+
+        app = AppTest.from_file(
+            str(dashboard_path),
+            default_timeout=60,
+        )
+
+        app.session_state["active_view"] = view
+
+        app.run()
+
+        assert not app.exception
+
+        return app
+
+    return create_dashboard
+
+class TestClientSessionAdapter:
+    __test__ = False
+
+    def __init__(
+        self,
+        client: TestClient,
+    ) -> None:
+
+        self.client = client
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        timeout: tuple[float, float] | None = None,
+        allow_redirects: bool = False,
+        **kwargs: Any,
+    ) -> requests.Response:
+
+        try:
+
+            response = self.client.request(
+                method=method,
+                url=url,
+                follow_redirects=allow_redirects,
+                **kwargs,
+            )
+
+        except httpx.TimeoutException as exc:
+
+            raise requests.exceptions.Timeout(
+                str(exc)
+            ) from exc
+
+        except httpx.ConnectError as exc:
+
+            raise requests.exceptions.ConnectionError(
+                str(exc)
+            ) from exc
+
+        except httpx.RequestError as exc:
+
+            raise requests.exceptions.RequestException(
+                str(exc)
+            ) from exc
+
+        converted = requests.Response()
+
+        converted.status_code = response.status_code
+
+        converted._content = response.content
+
+        converted.headers.update(
+            response.headers
+        )
+
+        converted.url = str(response.url)
+
+        converted.encoding = response.encoding
+
+        converted.reason = response.reason_phrase
+
+        return converted
+
+    def close(self) -> None:
+
+        pass
+
+@pytest.fixture
+def dashboard_transport(integration_client):
+
+    return TestClientSessionAdapter(
+        client=integration_client
+    )
+
+
+@pytest.fixture
+def dashboard_integration_client(
+    dashboard_transport,
+):
+
+    config = DashboardConfig(
+        api_base_url="http://testserver",
+        page_size=50,
+    )
+
+    client = ReconFlowAPIClient(
+        config=config,
+        session=dashboard_transport,
+    )
+
+    try:
+
+        yield client
+
+    finally:
+
+        client.close()
+
+@pytest.fixture
+def configure_investigation_provider(
+    integration_client,
+    integration_db_path,
+    agent_integration_config,
+    monkeypatch,
+):
+
+    def configure(responses):
+
+        provider = MockProvider(
+            responses=responses
+        )
+
+        service = InvestigationService(
+            db_path=integration_db_path,
+            config=agent_integration_config,
+            provider=provider,
+        )
+
+        monkeypatch.setitem(
+            integration_client.app.dependency_overrides,
+            get_investigation_service,
+            lambda: service,
+        )
+
+        return provider
+
+    return configure
+
+@pytest.fixture
+def inject_transport_failure(
+    dashboard_transport,
+    monkeypatch,
+):
+
+    original_request = dashboard_transport.request
+
+    def configure(
+        *,
+        method,
+        path,
+        exception,
+        after_response=False,
+    ):
+
+        calls = {
+            "matched": 0,
+            "forwarded": 0,
+        }
+
+        def failing_request(
+            method,
+            url,
+            **kwargs,
+        ):
+
+            from urllib.parse import urlsplit
+
+            matches = (
+                method.upper()
+                == target_method
+                and urlsplit(url).path
+                == path
+            )
+
+            if not matches:
+
+                return original_request(
+                    method=method,
+                    url=url,
+                    **kwargs,
+                )
+
+            calls["matched"] += 1
+
+            # Inject only the first matching failure.
+            if calls["matched"] > 1:
+
+                calls["forwarded"] += 1
+
+                return original_request(
+                    method=method,
+                    url=url,
+                    **kwargs,
+                )
+
+            if after_response:
+
+                calls["forwarded"] += 1
+
+                original_request(
+                    method=method,
+                    url=url,
+                    **kwargs,
+                )
+
+            raise exception
+
+        target_method = method.upper()
+
+        monkeypatch.setattr(
+            dashboard_transport,
+            "request",
+            failing_request,
+        )
+
+        return calls
+
+    return configure

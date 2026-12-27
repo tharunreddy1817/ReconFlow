@@ -2164,3 +2164,223 @@ The next milestone will focus on structured investigation reports, evidence-grou
 ### Outcome
 
 ReconFlow now supports a complete backend workflow from document ingestion and deterministic reconciliation through AI-assisted exception investigation, validated resolution recommendations, persistent investigation history, and human review.
+
+## Day 12 — Streamlit Dashboard and End-to-End Integration
+
+**Status:** Completed
+
+### Objective
+
+Implement an interactive dashboard that integrates document ingestion, financial reconciliation, AI-assisted investigation and human review into a unified application.
+
+### Implementation
+
+#### Dashboard Foundation
+
+- Established a modular Streamlit application architecture.
+- Implemented centralized dashboard configuration and environment-based API configuration.
+- Developed a reusable REST API client with configurable request timeouts.
+- Implemented HTTP error handling and response validation.
+- Developed reusable status, metric, evidence, pagination and formatting components.
+- Implemented session state management and cross-workspace navigation.
+- Maintained separation between presentation, business logic and database persistence.
+
+#### Document Management
+
+- Implemented PDF, PNG and JPEG document uploads.
+- Added client-side file type and size validation.
+- Integrated backend document ingestion and duplicate detection.
+- Displayed ingestion outcomes, extraction metadata and entity identifiers.
+- Implemented paginated ingestion history and status filtering.
+- Added conflict and failed-ingestion handling.
+
+#### Reconciliation Workspace
+
+- Implemented paginated invoice selection.
+- Integrated individual and batch reconciliation execution.
+- Added explicit confirmation for batch operations.
+- Implemented latest reconciliation result retrieval.
+- Displayed financial discrepancies, matched line items and supporting document evidence.
+- Implemented reconciliation execution history and invoice-level result history.
+- Added cross-workspace navigation from reconciliation results to AI investigations.
+
+#### Operational Analytics
+
+- Implemented aggregate reconciliation summary queries.
+- Added latest-result selection using SQLite window functions.
+- Prevented historical reconciliation results from inflating dashboard metrics.
+- Excluded unfinished and failed reconciliation runs from latest-result analytics.
+- Implemented invoice status and exception distribution visualizations.
+- Displayed known disputed amounts separately from unknown financial impact.
+- Added operational metrics for document ingestion, investigations and pending reviews.
+
+#### Backend API Extensions
+
+Implemented four additional read-only endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/invoices` | Paginated invoice summaries |
+| GET | `/api/v1/reconciliation/results` | Latest reconciliation results |
+| GET | `/api/v1/reconciliation/runs` | Reconciliation execution history |
+| GET | `/api/v1/reconciliation/summary` | Aggregate operational and financial metrics |
+
+The application exposes 21 REST API endpoints after these additions.
+
+#### AI Investigation Workspace
+
+- Integrated AI investigation execution through the REST API.
+- Implemented reconciliation context retrieval before investigation submission.
+- Restricted dashboard investigation submission to invoices requiring exception analysis.
+- Displayed validated investigation findings and evidence references.
+- Displayed resolution recommendations and investigation uncertainties.
+- Implemented execution statistics, including tool calls, token usage and duration.
+- Added investigation history with status and review filters.
+- Implemented invoice-specific investigation history.
+- Added warnings for investigations referencing outdated reconciliation results.
+- Displayed sanitized investigation failure messages.
+
+#### Human Review Workspace
+
+- Implemented pending investigation review queues.
+- Added structured report inspection before review submission.
+- Implemented approval and rejection forms with reviewer identifiers and optional comments.
+- Required explicit confirmation before submitting review decisions.
+- Retrieved current investigation state before review submission.
+- Implemented review history and persistent audit record visualization.
+- Added audit consistency validation.
+- Implemented cross-workspace navigation between investigations and human reviews.
+- Added recovery controls for uncertain review submission outcomes.
+- Prevented automatic resubmission of review mutations.
+
+Human approval remains advisory and does not execute recommendations, modify financial transactions or authorize payments.
+
+### Testing and Integration
+
+Implemented dashboard testing across three levels:
+
+1. Unit tests for API communication, configuration, formatting and validation.
+2. Streamlit interaction tests for navigation, forms, pagination, error handling and session state.
+3. End-to-end integration tests connecting the dashboard to the actual FastAPI application and isolated SQLite databases.
+
+The integration architecture uses an in-process HTTP transport adapter to exercise the real dashboard API client without requiring a separately running backend server.
+
+Successful AI investigation workflows use scripted provider responses while exercising the actual agent executor, evidence retrieval, report validation, resolution policies and persistence layers.
+
+#### Verified Workflows
+
+- Document upload and duplicate protection.
+- Document conflicts and invalid upload handling.
+- Individual and batch reconciliation.
+- Reconciliation result persistence and historical retrieval.
+- Latest-result aggregation and operational analytics.
+- Successful and failed AI investigations.
+- Fabricated evidence and invalid recommendation rejection.
+- Human approval and rejection.
+- Stale investigation review rejection.
+- Duplicate review prevention.
+- Review audit consistency.
+- Uncertain mutation recovery.
+- Streamlit rerun safety.
+- Financial record immutability during investigation and review.
+- Database isolation and integrity.
+
+### Automated Test Results
+
+| Test Category | Passed |
+|---|---:|
+| Backend tests | 1,154 |
+| Dashboard unit and interaction tests | 352 |
+| Dashboard end-to-end integration tests | 93 |
+| **Total** | **1,599** |
+
+All collected tests passed across the final regression test runs.
+
+### Financial Reconciliation Regression
+
+| Metric | Result |
+|---|---:|
+| Ground-truth scenarios | 300 |
+| Invoices processed | 330 |
+| Production matching strategy | FUZZY |
+| Correct reconciliation scenarios | 300/300 |
+| Exception exact-match accuracy | 100.00% |
+| Reconciliation status accuracy | 100.00% |
+| Micro precision | 100.00% |
+| Micro recall | 100.00% |
+| Micro F1 | 100.00% |
+| Macro F1 | 100.00% |
+| Labelled product mappings | 972 |
+| Correct product mappings | 942 |
+| Canonical product mapping accuracy | 96.91% |
+| Missing prediction records | 0 |
+| Unlabelled prediction items | 0 |
+
+#### Exception Detection Results
+
+| Exception | TP | FP | FN | F1 |
+|---|---:|---:|---:|---:|
+| QUANTITY_MISMATCH | 45 | 0 | 0 | 100.00% |
+| PRICE_MISMATCH | 45 | 0 | 0 | 100.00% |
+| MISSING_RECEIPT | 30 | 0 | 0 | 100.00% |
+| DUPLICATE_INVOICE | 30 | 0 | 0 | 100.00% |
+| UNMATCHED_PRODUCT | 30 | 0 | 0 | 100.00% |
+
+All previously established financial reconciliation baseline metrics were preserved.
+
+The canonical product mapping accuracy remains consistent with the earlier evaluation, which identified 30 intentional unauthorized-product rejections.
+
+These results are based on controlled synthetic datasets and do not establish equivalent real-world performance.
+
+### Database and System Verification
+
+- SQLite database integrity checks passed.
+- No foreign key violations detected.
+- No duplicate investigation review records detected.
+- No inconsistent investigation review states detected.
+- Python compilation checks passed.
+- Dependency consistency checks passed.
+- Dashboard architecture separation verified.
+- Environment credentials excluded from version control.
+- Requirements file encoding verified.
+
+### Dependencies Added
+
+- Streamlit
+- Altair
+- PyArrow
+- PyDeck
+- JSON Schema
+- Supporting transitive dependencies
+
+Ten packages were added without removing or changing existing package versions.
+
+### Architectural Decisions
+
+- Streamlit operates exclusively as a presentation layer.
+- All financial calculations remain within the deterministic reconciliation engine.
+- The FastAPI backend remains the authoritative source of application state.
+- Dashboard session state is used only for interaction and temporary presentation state.
+- Mutation requests are not automatically retried.
+- Investigation reports remain immutable after persistence.
+- Human review decisions are recorded separately from investigation reports.
+- Unknown financial impact is never silently represented as zero.
+
+### Known Limitations
+
+- Live LLM investigation verification was blocked by insufficient provider API credits.
+- Successful AI investigation and review workflows were verified using scripted provider responses.
+- Reviewer identity is self-reported rather than authenticated.
+- Long-running operations use synchronous request-response execution.
+- Production deployment and role-based access control remain outside the current MVP scope.
+- Independent evaluation using real-world supplier documents remains pending.
+
+### Day 12 Outcome
+
+ReconFlow now provides a unified interactive application for the complete invoice reconciliation workflow, from document ingestion and financial discrepancy detection to AI-assisted investigation and human review.
+
+The dashboard integrates existing backend capabilities without duplicating financial business logic or introducing direct database dependencies.
+
+### Next Milestone
+
+Day 13 — System reliability, security hardening, test isolation and remaining edge-case verification.

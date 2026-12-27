@@ -13,6 +13,18 @@ from app.schemas.purchase_order import PurchaseOrder
 from app.schemas.goods_receipt import GoodsReceipt
 from app.schemas.invoice import Invoice
 
+from typing import Annotated
+
+from fastapi import Query
+
+from app.api.schemas import PaginatedResponse
+
+from app.schemas.dashboard import InvoiceSummary
+
+from app.database.reconciliation_repository import (
+    list_invoice_summaries,
+    count_invoices,
+)
 
 router = APIRouter(tags=["Records"])
 
@@ -64,6 +76,44 @@ def retrieve_goods_receipt(
 
     return receipt
 
+@router.get(
+    "/invoices",
+    response_model=PaginatedResponse[InvoiceSummary],
+)
+def retrieve_invoices(
+    conn: DatabaseDependency,
+    limit: Annotated[
+        int,
+        Query(ge=1, le=100),
+    ] = 50,
+    offset: Annotated[
+        int,
+        Query(ge=0),
+    ] = 0,
+) -> PaginatedResponse[InvoiceSummary]:
+
+    conn.execute("BEGIN")
+
+    try:
+
+        total = count_invoices(conn)
+
+        invoices = list_invoice_summaries(
+            conn,
+            limit=limit,
+            offset=offset,
+        )
+
+    finally:
+
+        conn.rollback()
+
+    return PaginatedResponse[InvoiceSummary](
+        items=invoices,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 @router.get(
     "/invoices/{invoice_id}",

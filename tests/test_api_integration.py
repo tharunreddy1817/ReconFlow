@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 import hashlib
+import sys
 
 import pytest
 
@@ -19,9 +20,6 @@ from app.database.repository import (
     get_invoice,
 )
 
-from app.schemas.supplier import Supplier
-from app.schemas.product import Product
-
 from app.schemas.ingestion import (
     IngestionResult,
 )
@@ -30,9 +28,6 @@ from app.schemas.reconciliation_persistence import (
     StoredReconciliationResult,
 )
 
-from copy import deepcopy
-
-from scripts import generate_documents
 
 from app.schemas.ingestion import IngestionStatus
 
@@ -55,57 +50,6 @@ INGESTIONS_URL = f"{BASE_URL}/ingestions"
 RECONCILIATION_URL = (
     f"{BASE_URL}/reconciliation"
 )
-
-
-@pytest.fixture
-def integration_db_path(tmp_path):
-
-    return tmp_path / "integration.db"
-
-
-@pytest.fixture
-def integration_client(integration_db_path):
-
-    app = create_app(
-        db_path=integration_db_path
-    )
-
-    with TestClient(app) as client:
-
-        with closing(
-            get_connection(integration_db_path)
-        ) as conn:
-
-            with conn:
-
-                supplier = Supplier(
-                    supplier_id="SUP-001",
-                    supplier_name="Test Supplier",
-                    email="supplier@example.com",
-                    address="Test Address",
-                )
-
-                product = Product(
-                    product_id="PRD-001",
-                    sku="SKU-001",
-                    product_name="Industrial Bearing",
-                    category="Industrial",
-                    unit_price_cents=5000,
-                    unit_of_measure="EA",
-                )
-
-                insert_supplier(
-                    conn,
-                    supplier,
-                )
-
-                insert_product(
-                    conn,
-                    product,
-                )
-
-        yield client
-
 
 def upload_pdf(
     client: TestClient,
@@ -231,167 +175,6 @@ def test_integration_initial_database_state(
             integration_db_path,
             table,
         ) == 0
-
-
-@pytest.fixture
-def transaction_data():
-
-    supplier = {
-        "supplier_id": "SUP-001",
-        "supplier_name": "Test Supplier",
-    }
-
-    purchase_order = {
-        "po_id": "PO-001",
-        "supplier_id": "SUP-001",
-        "order_date": "2026-12-01",
-        "currency": "USD",
-        "total_amount_cents": 50000,
-        "items": [
-            {
-                "po_item_id": "POI-001",
-                "product_id": "PRD-001",
-                "description": "Industrial Bearing",
-                "quantity_ordered": 10,
-                "unit_price_cents": 5000,
-                "unit_of_measure": "EA",
-                "line_total_cents": 50000,
-            }
-        ],
-    }
-
-    goods_receipt = {
-        "receipt_id": "GR-001",
-        "po_id": "PO-001",
-        "receipt_date": "2026-12-05",
-        "items": [
-            {
-                "receipt_item_id": "GRI-001",
-                "product_id": "PRD-001",
-                "description": "Industrial Bearing",
-                "quantity_received": 10,
-                "unit_of_measure": "EA",
-            }
-        ],
-    }
-
-    invoice = {
-        "invoice_id": "INV-001",
-        "invoice_number": "SUP-INV-001",
-        "po_id": "PO-001",
-        "supplier_id": "SUP-001",
-        "invoice_date": "2026-12-06",
-        "currency": "USD",
-        "total_amount_cents": 50000,
-        "items": [
-            {
-                "invoice_item_id": "INVI-001",
-                "product_id": "PRD-001",
-                "description": "Industrial Bearing",
-                "quantity_billed": 10,
-                "unit_price_cents": 5000,
-                "unit_of_measure": "EA",
-                "line_total_cents": 50000,
-            }
-        ],
-    }
-
-    return {
-        "supplier": supplier,
-        "purchase_order": purchase_order,
-        "goods_receipt": goods_receipt,
-        "invoice": invoice,
-    }
-
-
-@pytest.fixture
-def generate_test_documents(
-    tmp_path,
-    monkeypatch,
-    transaction_data,
-):
-
-    output_dir = tmp_path / "documents"
-
-    monkeypatch.setattr(
-        generate_documents,
-        "OUTPUT_DIR",
-        output_dir,
-    )
-
-    def generate(
-        quantity_billed: int = 10,
-        invoice_unit_price_cents: int = 5000,
-        quantity_received: int = 10,
-        include_receipt: bool = True,
-    ):
-
-        data = deepcopy(transaction_data)
-
-        invoice = data["invoice"]
-
-        invoice_item = invoice["items"][0]
-
-        invoice_item["quantity_billed"] = (
-            quantity_billed
-        )
-
-        invoice_item["unit_price_cents"] = (
-            invoice_unit_price_cents
-        )
-
-        line_total = (
-            quantity_billed
-            * invoice_unit_price_cents
-        )
-
-        invoice_item["line_total_cents"] = (
-            line_total
-        )
-
-        invoice["total_amount_cents"] = (
-            line_total
-        )
-
-        receipt = data["goods_receipt"]
-
-        receipt["items"][0][
-            "quantity_received"
-        ] = quantity_received
-
-        generate_documents.generate_purchase_order_pdf(
-            data["purchase_order"],
-            data["supplier"],
-        )
-
-        generate_documents.generate_invoice_pdf(
-            invoice,
-            data["supplier"],
-        )
-
-        paths = {
-            "purchase_order": (
-                output_dir / "PO-001.pdf"
-            ),
-            "invoice": (
-                output_dir / "INV-001.pdf"
-            ),
-        }
-
-        if include_receipt:
-
-            generate_documents.generate_goods_receipt_pdf(
-                receipt
-            )
-
-            paths["goods_receipt"] = (
-                output_dir / "GR-001.pdf"
-            )
-
-        return paths
-
-    return generate
-
 
 def upload_transaction(
     client: TestClient,

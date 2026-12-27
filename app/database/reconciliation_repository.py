@@ -17,6 +17,52 @@ from app.schemas.reconciliation import (
     ReconciliationResult,
 )
 
+from app.schemas.dashboard import (
+    InvoiceSummary,
+    ReconciliationSummary,
+)
+
+from app.schemas.reconciliation import (
+    ExceptionType,
+    ReconciliationStatus,
+)
+
+LATEST_RESULTS_CTE = """
+WITH ranked_results AS (
+    SELECT
+        r.*,
+
+        ROW_NUMBER() OVER (
+            PARTITION BY r.invoice_id
+
+            ORDER BY
+                r.reconciled_at DESC,
+                r.rowid DESC
+
+        ) AS result_rank
+
+    FROM reconciliation_results AS r
+
+    JOIN reconciliation_runs AS run
+        ON r.run_id = run.run_id
+
+    WHERE run.status IN (
+        'COMPLETED',
+        'PARTIAL'
+    )
+),
+
+latest_results AS (
+
+    SELECT *
+
+    FROM ranked_results
+
+    WHERE result_rank = 1
+
+)
+"""
+
 def _to_json(value) -> str:
 
     return json.dumps(
@@ -827,3 +873,312 @@ def count_invoice_reconciliation_history(
     ).fetchone()
 
     return int(row[0])
+
+def _validate_dashboard_pagination(
+    limit: int,
+    offset: int,
+) -> None:
+
+    if not 1 <= limit <= 500:
+
+        raise ValueError(
+            "limit must be between 1 and 500"
+        )
+
+    if offset < 0:
+
+        raise ValueError(
+            "offset cannot be negative"
+        )
+
+def list_invoice_summaries(
+    conn: sqlite3.Connection,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[InvoiceSummary]:
+
+    _validate_dashboard_pagination(
+        limit,
+        offset,
+    )
+
+    rows = conn.execute(
+        LATEST_RESULTS_CTE + """
+        SELECT
+            i.invoice_id,
+            i.invoice_number,
+            i.po_id,
+            i.supplier_id,
+            i.invoice_date,
+            i.currency,
+            i.total_amount_cents,
+
+            r.status AS reconciliation_status
+
+        FROM invoices AS i
+
+        LEFT JOIN latest_results AS r
+            ON i.invoice_id = r.invoice_id
+
+        ORDER BY i.invoice_id
+
+        LIMIT ? OFFSET ?
+        """,
+        (
+            limit,
+            offset,
+        ),
+    ).fetchall()
+
+    return [
+        InvoiceSummary.model_validate(
+            dict(row)
+        )
+        for row in rows
+    ]
+
+def count_invoices(
+    conn: sqlite3.Connection,
+) -> int:
+
+    row = conn.execute(
+        """
+        SELECT COUNT(*)
+        FROM invoices
+        """
+    ).fetchone()
+
+    return int(row[0])
+
+def list_latest_reconciliation_results(
+    conn: sqlite3.Connection,
+    status: ReconciliationStatus | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[StoredReconciliationResult]:
+
+    _validate_dashboard_pagination(
+        limit,
+        offset,
+    )
+
+    status_value = (
+        ReconciliationStatus(status).value
+        if status is not None
+        else None
+    )
+
+    rows = conn.execute(
+        LATEST_RESULTS_CTE + """
+        SELECT *
+
+        FROM latest_results
+
+        WHERE (
+            ? IS NULL
+            OR status = ?
+        )
+
+        ORDER BY
+            reconciled_at DESC,
+            invoice_id ASC
+
+        LIMIT ? OFFSET ?
+        """,
+        (
+            status_value,
+            status_value,
+            limit,
+            offset,
+        ),
+    ).fetchall()
+
+    return [
+        _row_to_result(conn, row)
+        for row in rows
+    ]
+
+def count_latest_reconciliation_results(
+    conn: sqlite3.Connection,
+    status: ReconciliationStatus | None = None,
+) -> int:
+
+    status_value = (
+        ReconciliationStatus(status).value
+        if status is not None
+        else None
+    )
+
+    row = conn.execute(
+        LATEST_RESULTS_CTE + """
+        SELECT COUNT(*)
+
+        FROM latest_results
+
+        WHERE (
+            ? IS NULL
+            OR status = ?
+        )
+        """,
+        (
+            status_value,
+            status_value,
+        ),
+    ).fetchone()
+
+    return int(row[0])
+
+def count_reconciliation_runs(
+    conn: sqlite3.Connection,
+) -> int:
+
+    row = conn.execute(
+        """
+        SELECT COUNT(*)
+
+        FROM reconciliation_runs
+        """
+    ).fetchone()
+
+    return int(row[0])
+
+def get_reconciliation_summary(
+    conn: sqlite3.Connection,
+) -> ReconciliationSummary:
+
+    invoice_metrics = conn.execute(
+        """
+        SELECT
+            COUNT(*) AS total_invoices,
+
+            COALESCE(
+                SUM(total_amount_cents),
+                0
+            ) AS total_invoice_amount_cents
+
+        FROM invoices
+        """
+    ).fetchone()
+
+    result_metrics = conn.execute(
+        LATEST_RESULTS_CTE + """
+        SELECT
+            COUNT(*) AS reconciled_invoices,
+
+            COUNT(
+                CASE
+                    WHEN status = 'MATCHED'
+                    THEN 1
+                END
+            ) AS matched_invoices,
+
+            COUNT(
+                CASE
+                    WHEN status = 'EXCEPTION'
+                    THEN 1
+                END
+            ) AS exception_invoices,
+
+            COUNT(
+                CASE
+                    WHEN status = 'REVIEW_REQUIRED'
+                    THEN 1
+                END
+            ) AS review_required_invoices,
+
+            COALESCE(
+                SUM(total_disputed_amount_cents),
+                0
+            ) AS known_disputed_amount_cents,
+
+            COUNT(
+                CASE
+                    WHEN total_disputed_amount_cents
+                        IS NULL
+                    THEN 1
+                END
+            ) AS unknown_disputed_amount_invoices
+
+        FROM latest_results
+        """
+    ).fetchone()
+
+    exception_rows = conn.execute(
+        LATEST_RESULTS_CTE + """
+        SELECT
+            e.exception_type,
+
+            COUNT(*) AS exception_count
+
+        FROM reconciliation_exceptions AS e
+
+        JOIN latest_results AS r
+            ON e.result_id = r.result_id
+
+        GROUP BY e.exception_type
+        """
+    ).fetchall()
+
+    exception_counts = {
+        exception_type: 0
+        for exception_type in ExceptionType
+    }
+
+    for row in exception_rows:
+
+        exception_type = ExceptionType(
+            row["exception_type"]
+        )
+
+        exception_counts[exception_type] = int(
+            row["exception_count"]
+        )
+
+    total_invoices = int(
+        invoice_metrics["total_invoices"]
+    )
+
+    reconciled_invoices = int(
+        result_metrics["reconciled_invoices"]
+    )
+
+    return ReconciliationSummary(
+
+        total_invoices=total_invoices,
+
+        reconciled_invoices=reconciled_invoices,
+
+        unreconciled_invoices=(
+            total_invoices - reconciled_invoices
+        ),
+
+        matched_invoices=result_metrics[
+            "matched_invoices"
+        ],
+
+        exception_invoices=result_metrics[
+            "exception_invoices"
+        ],
+
+        review_required_invoices=result_metrics[
+            "review_required_invoices"
+        ],
+
+        total_invoice_amount_cents=invoice_metrics[
+            "total_invoice_amount_cents"
+        ],
+
+        known_disputed_amount_cents=result_metrics[
+            "known_disputed_amount_cents"
+        ],
+
+        unknown_disputed_amount_invoices=result_metrics[
+            "unknown_disputed_amount_invoices"
+        ],
+
+        total_exceptions=sum(
+            exception_counts.values()
+        ),
+
+        exception_counts=exception_counts,
+    )
