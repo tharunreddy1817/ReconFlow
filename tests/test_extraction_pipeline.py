@@ -17,10 +17,6 @@ from app.information_extraction.pipeline import (
     process_documents
 )
 
-
-NATIVE_DIR = Path("data/documents/native")
-
-
 @pytest.mark.parametrize(
     "filename, expected_type, expected_model",
     [
@@ -44,11 +40,12 @@ NATIVE_DIR = Path("data/documents/native")
 def test_native_document_pipeline(
     filename,
     expected_type,
-    expected_model
+    expected_model,
+    native_test_documents,
 ):
 
     result = process_document(
-        NATIVE_DIR / filename
+        native_test_documents / filename
     )
 
     assert result.status == ExtractionStatus.SUCCESS
@@ -114,10 +111,10 @@ def test_empty_file(tmp_path):
     assert result.status == ExtractionStatus.FAILED
 
 
-def test_processing_metadata():
+def test_processing_metadata(native_test_documents):
 
     result = process_document(
-        NATIVE_DIR / "INV-00001.pdf"
+        native_test_documents / "INV-00001.pdf"
     )
 
     assert result.status == ExtractionStatus.SUCCESS
@@ -130,12 +127,12 @@ def test_processing_metadata():
     assert result.processing_time_seconds >= 0
 
 
-def test_batch_processing():
+def test_batch_processing(native_test_documents):
 
     paths: list[str | Path] = [
-        NATIVE_DIR / "PO-00001.pdf",
-        NATIVE_DIR / "GR-00001.pdf",
-        NATIVE_DIR / "INV-00001.pdf"
+        native_test_documents / "PO-00001.pdf",
+        native_test_documents / "GR-00001.pdf",
+        native_test_documents / "INV-00001.pdf"
     ]
 
     results = process_documents(paths)
@@ -148,12 +145,12 @@ def test_batch_processing():
     )
 
 
-def test_batch_failure_isolation(tmp_path):
+def test_batch_failure_isolation(tmp_path, native_test_documents):
 
     paths: list[str | Path] = [
-        NATIVE_DIR / "PO-00001.pdf",
+        native_test_documents / "PO-00001.pdf",
         tmp_path / "missing.pdf",
-        NATIVE_DIR / "INV-00001.pdf"
+        native_test_documents / "INV-00001.pdf"
     ]
 
     results = process_documents(paths)
@@ -167,10 +164,10 @@ def test_batch_failure_isolation(tmp_path):
     assert results[2].status == ExtractionStatus.SUCCESS
 
 
-def test_result_serialization():
+def test_result_serialization(native_test_documents):
 
     result = process_document(
-        NATIVE_DIR / "INV-00001.pdf"
+        native_test_documents / "INV-00001.pdf"
     )
 
     data = result.model_dump(mode="json")
@@ -235,7 +232,7 @@ def test_pipeline_failure_stages(
     assert result.document is None
 
 
-def test_conversion_failure(monkeypatch):
+def test_conversion_failure(monkeypatch, native_test_documents):
 
     def mock_convert_document(*args, **kwargs):
 
@@ -247,9 +244,50 @@ def test_conversion_failure(monkeypatch):
     )
 
     result = process_document(
-        NATIVE_DIR / "INV-00001.pdf"
+        native_test_documents / "INV-00001.pdf"
     )
 
     assert result.status == ExtractionStatus.FAILED
 
     assert result.stage == ExtractionStage.CONVERSION
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("OCR initialization failed"),
+        RuntimeError("OCR inference failed"),
+        ValueError("Inconsistent OCR response"),
+    ],
+)
+def test_pipeline_ocr_failure_propagation(
+    tmp_path,
+    monkeypatch,
+    error,
+):
+
+    path = tmp_path / "scanned.png"
+
+    def fail_extraction(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(
+        "app.information_extraction.pipeline.extract_document",
+        fail_extraction,
+    )
+
+    result = process_document(path)
+
+    assert result.status == ExtractionStatus.FAILED
+
+    assert result.stage == ExtractionStage.DOCUMENT_PROCESSING
+
+    assert result.document is None
+    assert result.document_type is None
+    assert result.extraction_method is None
+    assert result.confidence is None
+    assert result.page_count is None
+
+    error_message = result.error
+    assert error_message is not None
+    assert type(error).__name__ in error_message
+    assert str(error) in error_message

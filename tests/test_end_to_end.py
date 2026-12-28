@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from app.database.connection import (
-    DB_PATH,
     get_connection,
     initialize_database,
 )
@@ -34,13 +33,30 @@ from app.services import (
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-NATIVE_DOCUMENTS = (
-    PROJECT_ROOT
-    / "data"
-    / "documents"
-    / "native"
-)
+DB_PATH: Path
+NATIVE_DOCUMENTS: Path
 
+@pytest.fixture(scope="module", autouse=True)
+def isolated_source_resources(
+    agent_seed_db,
+    native_test_documents,
+):
+
+    with pytest.MonkeyPatch.context() as patch:
+
+        patch.setitem(
+            globals(),
+            "DB_PATH",
+            agent_seed_db,
+        )
+
+        patch.setitem(
+            globals(),
+            "NATIVE_DOCUMENTS",
+            native_test_documents,
+        )
+
+        yield
 
 @pytest.fixture
 def integration_db(tmp_path):

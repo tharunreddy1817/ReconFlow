@@ -58,3 +58,19 @@ htmlcov/
 # Operating system artifacts
 .DS_Store
 Thumbs.db
+
+/coverage.json
+
+# Security audit environment
+.venv-audit/
+
+# Parallel coverage artifacts
+.coverage.*
+
+# Security audit reports
+/data/security/
+
+# CI test reports
+/coverage.xml
+/test-results.xml
+/dependency-audit.json

@@ -1,8 +1,10 @@
-
 import pytest
 
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
+
+from app.api.exceptions import register_exception_handlers
 
 from app.main import create_app
 from app.api.schemas import ErrorResponse
@@ -214,3 +216,131 @@ def test_success_response_unchanged(error_client):
         "status": "healthy",
         "service": "ReconFlow",
     }
+
+@pytest.fixture
+def defensive_error_client():
+
+    app = FastAPI()
+
+    register_exception_handlers(app)
+
+    @app.get("/unknown-status")
+    def unknown_status():
+
+        raise HTTPException(
+            status_code=418,
+            detail="Unsupported operation",
+        )
+
+    @app.get("/structured-error")
+    def structured_error():
+
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "internal_context": "private diagnostic"
+            },
+        )
+
+    @app.get("/empty-validation-errors")
+    def empty_validation_errors():
+
+        raise RequestValidationError([])
+
+    @app.get("/service-unavailable")
+    def service_unavailable():
+
+        raise HTTPException(
+            status_code=503,
+            detail="Private database connection details",
+            headers={"Retry-After": "30"},
+        )
+
+    with TestClient(
+        app,
+        raise_server_exceptions=False,
+    ) as client:
+
+        yield client
+
+def test_unknown_http_error_code(
+    defensive_error_client,
+):
+
+    response = defensive_error_client.get(
+        "/unknown-status"
+    )
+
+    assert response.status_code == 418
+
+    error = response.json()["error"]
+
+    assert error["code"] == "HTTP_ERROR"
+
+    assert error["message"] == (
+        "Unsupported operation"
+    )
+
+def test_structured_error_details_hidden(
+    defensive_error_client,
+):
+
+    response = defensive_error_client.get(
+        "/structured-error"
+    )
+
+    assert response.status_code == 400
+
+    error = response.json()["error"]
+
+    assert error["code"] == "BAD_REQUEST"
+
+    assert error["message"] == (
+        "The request could not be completed."
+    )
+
+    assert "private diagnostic" not in response.text
+
+    assert "internal_context" not in response.text
+
+def test_empty_validation_error_collection(
+    defensive_error_client,
+):
+
+    response = defensive_error_client.get(
+        "/empty-validation-errors"
+    )
+
+    assert response.status_code == 422
+
+    error = response.json()["error"]
+
+    assert error["code"] == "VALIDATION_ERROR"
+
+    assert error["message"] == (
+        "Request validation failed."
+    )
+
+    assert error["field"] is None
+
+def test_service_unavailable_preserves_retry_header(
+    defensive_error_client,
+):
+
+    response = defensive_error_client.get(
+        "/service-unavailable"
+    )
+
+    assert response.status_code == 503
+
+    error = response.json()["error"]
+
+    assert error["code"] == "SERVICE_UNAVAILABLE"
+
+    assert error["message"] == (
+        "An internal service error occurred."
+    )
+
+    assert response.headers["Retry-After"] == "30"
+
+    assert "Private database" not in response.text

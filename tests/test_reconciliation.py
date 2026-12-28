@@ -6,7 +6,6 @@ from pathlib import Path
 from app.database.connection import get_connection
 
 import numpy as np
-import pytest
 
 from datetime import timedelta
 
@@ -84,6 +83,28 @@ from app.matching.config import (
 
 from app.reconciliation.engine import (
     reconcile_all_invoices,
+)
+
+from app.reconciliation.rules import (
+    calculate_received_quantities,
+    calculate_previous_billed_quantities,
+    check_duplicate_invoice,
+    validate_invoice,
+)
+
+from app.reconciliation.engine import (
+    validate_purchase_order,
+    validate_receipts,
+    get_eligible_receipts,
+    get_previous_invoices,
+)
+
+from app.reconciliation import engine
+
+from app.reconciliation.matcher import (
+    resolve_po_item,
+    match_invoice_item,
+    match_receipt_item,
 )
 
 @pytest.fixture
@@ -1705,3 +1726,1212 @@ def test_invoice_matching_configuration_propagation(
     # Use the same transaction persistence helper
     # used by the existing reconciliation tests.
 
+@pytest.mark.parametrize(
+    "invalid_field,invalid_value",
+    [
+        ("product_id", "UNKNOWN-PRODUCT"),
+        ("unit_of_measure", "BOX"),
+    ],
+)
+def test_received_quantities_ignore_invalid_items(
+    transaction,
+    invalid_field,
+    invalid_value,
+):
+
+    po = transaction["po"]
+    receipt = transaction["receipt"]
+
+    invalid_item = receipt.items[0].model_copy(
+        update={invalid_field: invalid_value}
+    )
+
+    invalid_receipt = receipt.model_copy(
+        update={"items": [invalid_item]}
+    )
+
+    assert calculate_received_quantities(
+        po,
+        [invalid_receipt],
+    ) == {}
+
+
+def test_received_quantities_ignore_unrelated_po(
+    transaction,
+):
+
+    receipt = transaction["receipt"].model_copy(
+        update={"po_id": "OTHER-PO"}
+    )
+
+    assert calculate_received_quantities(
+        transaction["po"],
+        [receipt],
+    ) == {}
+
+
+def test_received_quantities_empty_receipts(
+    transaction,
+):
+
+    assert calculate_received_quantities(
+        transaction["po"],
+        [],
+    ) == {}
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("po_id", "OTHER-PO"),
+        ("supplier_id", "OTHER-SUPPLIER"),
+    ],
+)
+def test_previous_quantities_ignore_unrelated_invoices(
+    transaction,
+    field,
+    value,
+):
+
+    invoice = transaction["invoice"].model_copy(
+        update={field: value}
+    )
+
+    assert calculate_previous_billed_quantities(
+        transaction["po"],
+        [invoice],
+    ) == {}
+
+
+def test_previous_quantities_ignore_excluded_invoice(
+    transaction,
+):
+
+    invoice = transaction["invoice"]
+
+    assert calculate_previous_billed_quantities(
+        transaction["po"],
+        [invoice],
+        excluded_invoice_ids={invoice.invoice_id},
+    ) == {}
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("product_id", "UNKNOWN-PRODUCT"),
+        ("unit_of_measure", "BOX"),
+    ],
+)
+def test_previous_quantities_ignore_invalid_items(
+    transaction,
+    field,
+    value,
+):
+
+    invoice = transaction["invoice"]
+
+    invalid_item = invoice.items[0].model_copy(
+        update={field: value}
+    )
+
+    invalid_invoice = invoice.model_copy(
+        update={"items": [invalid_item]}
+    )
+
+    assert calculate_previous_billed_quantities(
+        transaction["po"],
+        [invalid_invoice],
+    ) == {}
+
+
+def test_previous_quantities_accumulate_multiple_invoices(
+    transaction,
+):
+
+    invoice = transaction["invoice"]
+
+    first = make_invoice(
+        invoice,
+        quantity=30,
+        invoice_id="INV-FIRST",
+    )
+
+    second = make_invoice(
+        invoice,
+        quantity=40,
+        invoice_id="INV-SECOND",
+    )
+
+    result = calculate_previous_billed_quantities(
+        transaction["po"],
+        [first, second],
+    )
+
+    assert result == {
+        "PO-ITEM-TEST": 70
+    }
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {},
+        {
+            "invoice_id": "INV-OTHER",
+            "supplier_id": "OTHER-SUPPLIER",
+        },
+        {
+            "invoice_id": "INV-OTHER",
+            "invoice_number": "OTHER-BILL",
+        },
+    ],
+)
+def test_duplicate_invoice_false_positive_prevention(
+    transaction,
+    updates,
+):
+
+    invoice = transaction["invoice"]
+
+    other = invoice.model_copy(
+        update=updates
+    )
+
+    assert check_duplicate_invoice(
+        invoice,
+        [other],
+    ) is None
+
+
+def test_multiple_duplicate_invoices(
+    transaction,
+):
+
+    invoice = transaction["invoice"]
+
+    duplicate_one = invoice.model_copy(
+        update={"invoice_id": "INV-DUP-001"}
+    )
+
+    duplicate_two = invoice.model_copy(
+        update={"invoice_id": "INV-DUP-002"}
+    )
+
+    result = check_duplicate_invoice(
+        invoice,
+        [invoice, duplicate_one, duplicate_two],
+    )
+
+    assert result is not None
+
+    assert result.exception_type == (
+        ExceptionType.DUPLICATE_INVOICE
+    )
+
+    assert result.expected_value == 1
+    assert result.actual_value == 3
+    assert result.difference == 2
+
+    assert set(result.evidence.invoice_ids) == {
+        invoice.invoice_id,
+        "INV-DUP-001",
+        "INV-DUP-002",
+    }
+
+@pytest.mark.parametrize(
+    "field,value,expected_issue",
+    [
+        (
+            "po_id",
+            "OTHER-PO",
+            "Purchase order ID mismatch",
+        ),
+        (
+            "supplier_id",
+            "OTHER-SUPPLIER",
+            "Supplier ID mismatch",
+        ),
+        (
+            "currency",
+            "EUR",
+            "Currency mismatch",
+        ),
+        (
+            "total_amount_cents",
+            250001,
+            "Incorrect invoice document total",
+        ),
+    ],
+)
+def test_invoice_validation_header_mismatch(
+    transaction,
+    field,
+    value,
+    expected_issue,
+):
+
+    invoice = transaction["invoice"].model_copy(
+        update={field: value}
+    )
+
+    issues = validate_invoice(
+        invoice,
+        transaction["po"],
+    )
+
+    assert expected_issue in issues
+
+
+def test_invoice_validation_incorrect_line_total(
+    transaction,
+):
+
+    invoice = transaction["invoice"]
+
+    item = invoice.items[0].model_copy(
+        update={"line_total_cents": 250001}
+    )
+
+    invalid_invoice = invoice.model_copy(
+        update={
+            "items": [item],
+            "total_amount_cents": 250001,
+        }
+    )
+
+    issues = validate_invoice(
+        invalid_invoice,
+        transaction["po"],
+    )
+
+    assert issues == [
+        "Incorrect line total: INV-ITEM-TEST"
+    ]
+
+
+def test_invoice_validation_multiple_issues(
+    transaction,
+):
+
+    invoice = transaction["invoice"].model_copy(
+        update={
+            "po_id": "OTHER-PO",
+            "supplier_id": "OTHER-SUPPLIER",
+            "currency": "EUR",
+            "total_amount_cents": 1,
+        }
+    )
+
+    issues = validate_invoice(
+        invoice,
+        transaction["po"],
+    )
+
+    assert set(issues) == {
+        "Purchase order ID mismatch",
+        "Supplier ID mismatch",
+        "Currency mismatch",
+        "Incorrect invoice document total",
+    }
+
+def test_invalid_po_line_total(transaction):
+
+    po = transaction["po"]
+
+    item = po.items[0].model_copy(
+        update={"line_total_cents": 250001}
+    )
+
+    invalid_po = po.model_copy(
+        update={
+            "items": [item],
+            "total_amount_cents": 250001,
+        }
+    )
+
+    assert validate_purchase_order(invalid_po) == [
+        "Incorrect PO line total: PO-ITEM-TEST"
+    ]
+
+
+def test_invalid_po_document_total(transaction):
+
+    po = transaction["po"].model_copy(
+        update={"total_amount_cents": 250001}
+    )
+
+    assert validate_purchase_order(po) == [
+        "Incorrect purchase order total"
+    ]
+
+
+def test_invalid_po_line_and_document_total(transaction):
+
+    po = transaction["po"]
+
+    item = po.items[0].model_copy(
+        update={"line_total_cents": 250001}
+    )
+
+    invalid_po = po.model_copy(
+        update={"items": [item]}
+    )
+
+    assert set(validate_purchase_order(invalid_po)) == {
+        "Incorrect PO line total: PO-ITEM-TEST",
+        "Incorrect purchase order total",
+    }
+
+def test_receipt_unit_mismatch_validation(transaction):
+
+    receipt = transaction["receipt"]
+
+    item = receipt.items[0].model_copy(
+        update={"unit_of_measure": "BOX"}
+    )
+
+    invalid_receipt = receipt.model_copy(
+        update={"items": [item]}
+    )
+
+    assert validate_receipts(
+        transaction["po"],
+        [invalid_receipt],
+    ) == [
+        "Receipt unit mismatch: GRN-ITEM-TEST"
+    ]
+
+
+def test_valid_receipt_without_explicit_resolver(transaction):
+
+    assert validate_receipts(
+        transaction["po"],
+        [transaction["receipt"]],
+    ) == []
+
+def test_engine_missing_purchase_order(
+    conn,
+    transaction,
+    monkeypatch,
+):
+
+    invoice = transaction["invoice"]
+
+    insert_invoice(conn, invoice)
+    conn.commit()
+
+    monkeypatch.setattr(
+        engine,
+        "get_transaction_bundle",
+        lambda *args, **kwargs: None,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Purchase order not found: PO-TEST",
+    ):
+        reconcile_invoice(
+            conn,
+            invoice.invoice_id,
+        )
+
+def test_invoice_predates_purchase_order(
+    conn,
+    transaction,
+):
+
+    invoice = transaction["invoice"].model_copy(
+        update={"invoice_date": date(2025, 12, 31)}
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert "Invoice predates purchase order" in (
+        result.validation_issues
+    )
+
+    assert result.total_disputed_amount_cents is None
+
+
+def test_receipt_predates_purchase_order(
+    conn,
+    transaction,
+):
+
+    receipt = transaction["receipt"].model_copy(
+        update={"receipt_date": date(2025, 12, 31)}
+    )
+
+    result = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        receipt,
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert (
+        "Receipt predates purchase order: GRN-TEST"
+        in result.validation_issues
+    )
+
+    assert result.total_disputed_amount_cents is None
+
+def test_receipt_eligibility_boundaries(transaction):
+
+    invoice = transaction["invoice"]
+    receipt = transaction["receipt"]
+
+    same_day = receipt.model_copy(
+        update={
+            "receipt_id": "GRN-SAME-DAY",
+            "receipt_date": invoice.invoice_date,
+        }
+    )
+
+    future = receipt.model_copy(
+        update={
+            "receipt_id": "GRN-FUTURE",
+            "receipt_date": (
+                invoice.invoice_date + timedelta(days=1)
+            ),
+        }
+    )
+
+    unrelated = receipt.model_copy(
+        update={
+            "receipt_id": "GRN-OTHER",
+            "po_id": "OTHER-PO",
+        }
+    )
+
+    result = get_eligible_receipts(
+        invoice,
+        [receipt, same_day, future, unrelated],
+    )
+
+    assert result == [receipt, same_day]
+
+def test_previous_invoice_ordering_boundaries(transaction):
+
+    invoice = transaction["invoice"]
+
+    earlier = invoice.model_copy(
+        update={
+            "invoice_id": "INV-EARLIER",
+            "invoice_date": (
+                invoice.invoice_date - timedelta(days=1)
+            ),
+        }
+    )
+
+    same_day_before = invoice.model_copy(
+        update={"invoice_id": "INV-AAA"}
+    )
+
+    same_day_after = invoice.model_copy(
+        update={"invoice_id": "INV-ZZZ"}
+    )
+
+    future = invoice.model_copy(
+        update={
+            "invoice_id": "INV-FUTURE",
+            "invoice_date": (
+                invoice.invoice_date + timedelta(days=1)
+            ),
+        }
+    )
+
+    unrelated = earlier.model_copy(
+        update={"po_id": "OTHER-PO"}
+    )
+
+    result = get_previous_invoices(
+        invoice,
+        [
+            earlier,
+            same_day_before,
+            same_day_after,
+            future,
+            unrelated,
+            invoice,
+        ],
+    )
+
+    assert result == [earlier, same_day_before]
+
+def test_unknown_financial_impact_requires_review(
+    conn,
+    transaction,
+    monkeypatch,
+):
+
+    monkeypatch.setattr(
+        engine,
+        "calculate_total_disputed_amount",
+        lambda *args, **kwargs: None,
+    )
+
+    result = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert result.total_disputed_amount_cents is None
+
+    assert result.validation_issues == [
+        "Unable to calculate reliable disputed amount"
+    ]
+
+def test_validation_issues_override_exception_status(
+    conn,
+    transaction,
+):
+
+    invoice = make_invoice(
+        transaction["invoice"],
+        quantity=120,
+        price=3000,
+    )
+
+    invoice = invoice.model_copy(
+        update={
+            "total_amount_cents": (
+                invoice.total_amount_cents + 1
+            )
+        }
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert result.total_disputed_amount_cents is None
+
+    assert "Incorrect invoice document total" in (
+        result.validation_issues
+    )
+
+    assert exception_types(result) == {
+        ExceptionType.QUANTITY_MISMATCH,
+        ExceptionType.PRICE_MISMATCH,
+    }
+
+def test_engine_empty_batch(conn):
+
+    assert reconcile_all_invoices(conn) == []
+
+def test_repeated_reconciliation_consistency(
+    conn,
+    transaction,
+):
+
+    first = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        transaction["receipt"],
+    )
+
+    second = reconcile_invoice(
+        conn,
+        transaction["invoice"].invoice_id,
+    )
+
+    assert first.model_dump(
+        exclude={"reconciled_at"}
+    ) == second.model_dump(
+        exclude={"reconciled_at"}
+    )
+
+def test_invalid_historical_invoice_requires_review(
+    conn,
+    transaction,
+):
+
+    invoice = transaction["invoice"]
+
+    previous = make_invoice(
+        invoice,
+        quantity=20,
+        invoice_id="INV-PREVIOUS",
+        invoice_number="BILL-PREVIOUS",
+        invoice_date=invoice.invoice_date - timedelta(days=1),
+    )
+
+    previous = previous.model_copy(
+        update={
+            "total_amount_cents": previous.total_amount_cents + 1,
+            "items": [
+                previous.items[0].model_copy(
+                    update={"invoice_item_id": "INV-ITEM-PREVIOUS"}
+                )
+            ],
+        }
+    )
+
+    insert_invoice(conn, previous)
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert result.total_disputed_amount_cents is None
+
+    assert (
+        "Previous invoice INV-PREVIOUS: "
+        "Incorrect invoice document total"
+    ) in result.validation_issues
+
+def test_historical_supplier_isolation(
+    conn,
+    transaction,
+):
+
+    invoice = transaction["invoice"]
+
+    other_supplier = Supplier(
+        supplier_id="SUP-OTHER",
+        supplier_name="Other Supplier",
+    )
+
+    insert_supplier(conn, other_supplier)
+
+    previous = make_invoice(
+        invoice,
+        quantity=20,
+        invoice_id="INV-PREVIOUS",
+        invoice_number="BILL-PREVIOUS",
+        supplier_id="SUP-OTHER",
+        invoice_date=invoice.invoice_date - timedelta(days=1),
+    )
+
+    previous = previous.model_copy(
+        update={
+            "items": [
+                previous.items[0].model_copy(
+                    update={"invoice_item_id": "INV-ITEM-PREVIOUS"}
+                )
+            ]
+        }
+    )
+
+    insert_invoice(conn, previous)
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert result.total_disputed_amount_cents is None
+
+    assert (
+        "Previous invoice INV-PREVIOUS: Supplier ID mismatch"
+        in result.validation_issues
+    )
+
+    matched = result.matched_items[0]
+
+    assert matched.quantity_previously_billed == 0
+
+    assert "INV-PREVIOUS" not in matched.evidence.invoice_ids
+
+def test_engine_current_supplier_mismatch(
+    conn,
+    transaction,
+):
+
+    insert_supplier(
+        conn,
+        Supplier(
+            supplier_id="SUP-OTHER",
+            supplier_name="Other Supplier",
+        ),
+    )
+
+    invoice = transaction["invoice"].model_copy(
+        update={"supplier_id": "SUP-OTHER"}
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert "Supplier ID mismatch" in result.validation_issues
+
+    assert result.total_disputed_amount_cents is None
+
+    assert result.matched_items[0].supported_quantity is None
+
+    assert result.matched_items[0].unsupported_quantity is None
+
+def test_engine_repeated_invoice_item_identifiers(
+    conn,
+    transaction,
+    monkeypatch,
+):
+
+    invoice = transaction["invoice"]
+
+    malformed_invoice = invoice.model_copy(
+        update={
+            "items": [
+                invoice.items[0],
+                invoice.items[0].model_copy(deep=True),
+            ],
+            "total_amount_cents": invoice.total_amount_cents * 2,
+        }
+    )
+
+    monkeypatch.setattr(
+        engine,
+        "get_invoice",
+        lambda *args, **kwargs: malformed_invoice,
+    )
+
+    result = save_and_reconcile(
+        conn,
+        invoice,
+        transaction["receipt"],
+    )
+
+    assert result.status == ReconciliationStatus.REVIEW_REQUIRED
+
+    assert (
+        "Repeated invoice item identifiers"
+        in result.validation_issues
+    )
+
+    assert result.total_disputed_amount_cents is None
+
+def test_receipt_evidence_document_deduplication(
+    conn,
+    transaction,
+):
+
+    receipt = transaction["receipt"]
+
+    first = receipt.items[0].model_copy(
+        update={
+            "quantity_received": 40,
+        }
+    )
+
+    second = receipt.items[0].model_copy(
+        update={
+            "receipt_item_id": "GRN-ITEM-SECOND",
+            "quantity_received": 60,
+        }
+    )
+
+    receipt = receipt.model_copy(
+        update={"items": [first, second]}
+    )
+
+    result = save_and_reconcile(
+        conn,
+        transaction["invoice"],
+        receipt,
+    )
+
+    assert result.status == ReconciliationStatus.MATCHED
+
+    matched = result.matched_items[0]
+
+    assert matched.quantity_received == 100
+
+    assert matched.evidence.receipt_ids == [
+        receipt.receipt_id
+    ]
+
+    assert set(matched.evidence.receipt_item_ids) == {
+        first.receipt_item_id,
+        second.receipt_item_id,
+    }
+
+def test_resolve_po_item_rejects_unknown_resolved_product(
+    transaction,
+    monkeypatch,
+):
+
+    po = transaction["po"]
+    item = transaction["invoice"].items[0]
+
+    resolver = PurchaseOrderProductResolver(po)
+
+    valid_result = resolver.resolve(
+        description=item.description,
+        product_id=item.product_id,
+        unit_of_measure=item.unit_of_measure,
+    )
+
+    assert valid_result.status == MatchStatus.MATCHED
+
+    invalid_result = valid_result.model_copy(
+        update={"matched_product_id": "UNKNOWN-PRODUCT"}
+    )
+
+    monkeypatch.setattr(
+        resolver,
+        "resolve",
+        lambda **kwargs: invalid_result,
+    )
+
+    status, po_item = resolve_po_item(
+        description=item.description,
+        product_id=item.product_id,
+        unit_of_measure=item.unit_of_measure,
+        po_index=build_po_index(po),
+        resolver=resolver,
+    )
+
+    assert status == MatchingStatus.UNMATCHED
+    assert po_item is None
+
+def test_resolve_po_item_rejects_incompatible_unit(
+    transaction,
+    monkeypatch,
+):
+
+    po = transaction["po"]
+    item = transaction["invoice"].items[0]
+
+    resolver = PurchaseOrderProductResolver(po)
+
+    valid_result = resolver.resolve(
+        description=item.description,
+        product_id=item.product_id,
+        unit_of_measure="EA",
+    )
+
+    assert valid_result.status == MatchStatus.MATCHED
+
+    monkeypatch.setattr(
+        resolver,
+        "resolve",
+        lambda **kwargs: valid_result,
+    )
+
+    status, po_item = resolve_po_item(
+        description=item.description,
+        product_id=item.product_id,
+        unit_of_measure="BOX",
+        po_index=build_po_index(po),
+        resolver=resolver,
+    )
+
+    assert status == MatchingStatus.AMBIGUOUS
+    assert po_item is None
+
+@pytest.mark.parametrize(
+    "duplicate_product,expected_status",
+    [
+        (False, MatchingStatus.UNMATCHED),
+        (True, MatchingStatus.AMBIGUOUS),
+    ],
+)
+def test_invoice_matching_requires_unique_po_line(
+    transaction,
+    monkeypatch,
+    duplicate_product,
+    expected_status,
+):
+
+    po = transaction["po"]
+    item = transaction["invoice"].items[0]
+
+    resolver = PurchaseOrderProductResolver(po)
+
+    result = resolver.resolve(
+        description=item.description,
+        product_id=item.product_id,
+        unit_of_measure=item.unit_of_measure,
+    )
+
+    assert result.status == MatchStatus.MATCHED
+
+    if duplicate_product:
+
+        duplicate = po.items[0].model_copy(
+            update={"po_item_id": "PO-ITEM-SECOND"}
+        )
+
+        po = po.model_copy(
+            update={"items": [po.items[0], duplicate]}
+        )
+
+    else:
+
+        result = result.model_copy(
+            update={"matched_product_id": "UNKNOWN-PRODUCT"}
+        )
+
+    monkeypatch.setattr(
+        resolver,
+        "resolve",
+        lambda **kwargs: result,
+    )
+
+    matched = match_invoice_item(
+        invoice_item=item,
+        purchase_order=po,
+        po_index=build_po_index(po),
+        resolver=resolver,
+    )
+
+    assert matched.matching_status == expected_status
+    assert matched.po_item_id is None
+    assert matched.quantity_ordered is None
+    assert matched.po_unit_price_cents is None
+    assert matched.evidence.po_item_ids == []
+
+def test_invoice_review_rejects_unauthorized_explicit_id(
+    transaction,
+    monkeypatch,
+):
+
+    po = transaction["po"]
+
+    item = transaction["invoice"].items[0].model_copy(
+        update={"product_id": "UNKNOWN-PRODUCT"}
+    )
+
+    resolver = PurchaseOrderProductResolver(po)
+
+    result = resolver.resolve(
+        description=item.description,
+        product_id=item.product_id,
+        unit_of_measure=item.unit_of_measure,
+    )
+
+    review_result = result.model_copy(
+        update={"status": MatchStatus.REVIEW_REQUIRED}
+    )
+
+    monkeypatch.setattr(
+        resolver,
+        "resolve",
+        lambda **kwargs: review_result,
+    )
+
+    matched = match_invoice_item(
+        invoice_item=item,
+        purchase_order=po,
+        po_index=build_po_index(po),
+        resolver=resolver,
+    )
+
+    assert matched.matching_status == MatchingStatus.UNMATCHED
+    assert matched.po_item_id is None
+
+    assert matched.matching_reason == (
+        "Provided product ID is not authorized "
+        "by the purchase order."
+    )
+
+def test_invoice_item_matching_default_resolver(transaction):
+
+    po = transaction["po"]
+
+    matched = match_invoice_item(
+        invoice_item=transaction["invoice"].items[0],
+        purchase_order=po,
+        po_index=build_po_index(po),
+    )
+
+    assert matched.matching_status == MatchingStatus.MATCHED
+    assert matched.po_item_id == "PO-ITEM-TEST"
+
+
+def test_receipt_matching_without_resolver(transaction):
+
+    po = transaction["po"]
+
+    status, item = match_receipt_item(
+        receipt_item=transaction["receipt"].items[0],
+        po_index=build_po_index(po),
+    )
+
+    assert status == MatchingStatus.MATCHED
+    assert item == po.items[0]
+
+def test_resolver_catalog_duplicate_product_ids(transaction):
+
+    po = transaction["po"]
+
+    duplicate = po.items[0].model_copy(
+        update={"po_item_id": "PO-ITEM-SECOND"}
+    )
+
+    po = po.model_copy(
+        update={"items": [po.items[0], duplicate]}
+    )
+
+    resolver = PurchaseOrderProductResolver(po)
+
+    assert len(resolver.product_catalog) == 1
+
+    status, item = resolve_po_item(
+        description=po.items[0].description,
+        product_id=po.items[0].product_id,
+        unit_of_measure="EA",
+        po_index=build_po_index(po),
+        resolver=resolver,
+    )
+
+    assert status == MatchingStatus.AMBIGUOUS
+    assert item is None
+
+
+def test_resolver_catalog_skips_missing_product_id(transaction):
+
+    po = transaction["po"]
+
+    malformed_item = po.items[0].model_copy(
+        update={"product_id": None}
+    )
+
+    po = po.model_copy(
+        update={"items": [malformed_item]}
+    )
+
+    resolver = PurchaseOrderProductResolver(po)
+
+    assert resolver.product_catalog == []
+
+def test_resolver_cache_mutation_isolation(transaction):
+
+    resolver = PurchaseOrderProductResolver(
+        transaction["po"]
+    )
+
+    item = transaction["invoice"].items[0]
+
+    def resolve():
+        return resolver.resolve(
+            description=item.description,
+            product_id=item.product_id,
+            unit_of_measure=item.unit_of_measure,
+        )
+
+    first = resolve()
+
+    expected = first.model_dump()
+
+    first.reason = "Modified result"
+    first.candidates.clear()
+
+    second = resolve()
+
+    assert second.model_dump() == expected
+
+    second.reason = "Modified cached result"
+
+    third = resolve()
+
+    assert third.model_dump() == expected
+
+def test_resolver_cache_key_isolation(
+    transaction,
+    monkeypatch,
+):
+
+    resolver = PurchaseOrderProductResolver(
+        transaction["po"]
+    )
+
+    original_match = resolver.matcher.match
+
+    calls = []
+
+    def tracked_match(**kwargs):
+
+        calls.append(kwargs)
+
+        return original_match(**kwargs)
+
+    monkeypatch.setattr(
+        resolver.matcher,
+        "match",
+        tracked_match,
+    )
+
+    queries = [
+        ("Test Product", "PROD-TEST", "EA"),
+        ("Different Product", "PROD-TEST", "EA"),
+        ("Test Product", "UNKNOWN-PRODUCT", "EA"),
+        ("Test Product", "PROD-TEST", "BOX"),
+    ]
+
+    for description, product_id, unit in queries:
+
+        resolver.resolve(
+            description=description,
+            product_id=product_id,
+            unit_of_measure=unit,
+        )
+
+    assert len(calls) == 4
+
+    for description, product_id, unit in queries:
+
+        resolver.resolve(
+            description=description,
+            product_id=product_id,
+            unit_of_measure=unit,
+        )
+
+    assert len(calls) == 4
+
+def test_matching_strategy_missing_fuzzy_matcher(
+    transaction,
+    monkeypatch,
+):
+
+    resolver = PurchaseOrderProductResolver(
+        transaction["po"],
+        config=MatchingConfig(
+            strategy=MatchingStrategy.FUZZY
+        ),
+    )
+
+    matcher = resolver.matcher
+
+    monkeypatch.setattr(
+        matcher,
+        "fuzzy_matcher",
+        None,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Matching strategy was not initialized",
+    ):
+
+        matcher.match(
+            description="Completely unrelated description",
+            product_id=None,
+            unit_of_measure="EA",
+        )

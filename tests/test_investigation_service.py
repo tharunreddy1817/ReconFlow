@@ -769,3 +769,173 @@ def test_no_write_lock_during_investigation(
         record.outcome.status
         == InvestigationStatus.COMPLETED
     )
+
+def test_successful_retry_after_failed_investigation(
+    service,
+    request_data,
+    outcome,
+):
+
+    failed_outcome = InvestigationOutcome(
+        invoice_id=request_data.invoice_id,
+        status=InvestigationStatus.EXECUTION_FAILED,
+        error_message="Simulated provider failure",
+    )
+
+    service._investigator.investigate.side_effect = [
+        failed_outcome,
+        outcome,
+    ]
+
+    failed = service.investigate_invoice(request_data)
+    successful = service.investigate_invoice(request_data)
+
+    assert failed.investigation_id != (
+        successful.investigation_id
+    )
+
+    assert failed.outcome.status == (
+        InvestigationStatus.EXECUTION_FAILED
+    )
+
+    assert failed.outcome.report is None
+    assert failed.review_status is None
+
+    assert successful.outcome.status == (
+        InvestigationStatus.COMPLETED
+    )
+
+    assert successful.outcome.report is not None
+    assert successful.review_status == ReviewStatus.PENDING
+
+    assert service.get_investigation(
+        failed.investigation_id
+    ) == failed
+
+    assert service.get_investigation(
+        successful.investigation_id
+    ) == successful
+
+    assert service.count_invoice_investigations(
+        request_data.invoice_id
+    ) == 2
+
+@pytest.mark.parametrize(
+    "decision",
+    [
+        ReviewStatus.APPROVED,
+        ReviewStatus.REJECTED,
+    ],
+)
+def test_failed_investigation_cannot_be_reviewed(
+    service,
+    request_data,
+    decision,
+):
+
+    service._investigator.investigate.return_value = (
+        InvestigationOutcome(
+            invoice_id=request_data.invoice_id,
+            status=InvestigationStatus.EXECUTION_FAILED,
+            error_message="Simulated provider failure",
+        )
+    )
+
+    record = service.investigate_invoice(request_data)
+
+    review_request = InvestigationReviewRequest(
+        reviewer_id="REVIEWER-001",
+        decision=decision,
+    )
+
+    with pytest.raises(InvestigationReviewConflictError):
+
+        service.review_investigation(
+            record.investigation_id,
+            review_request,
+        )
+
+    persisted = service.get_investigation(
+        record.investigation_id
+    )
+
+    assert persisted == record
+    assert persisted.review_status is None
+    assert persisted.outcome.report is None
+
+    assert service.get_investigation_reviews(
+        record.investigation_id
+    ) == []
+
+@pytest.mark.parametrize(
+    "failure_status",
+    [
+        InvestigationStatus.EVIDENCE_UNAVAILABLE,
+        InvestigationStatus.EXECUTION_FAILED,
+        InvestigationStatus.LIMIT_REACHED,
+        InvestigationStatus.INVALID_RESPONSE,
+        InvestigationStatus.VALIDATION_FAILED,
+        InvestigationStatus.INTERNAL_ERROR,
+    ],
+)
+def test_repeated_investigation_failures_preserve_evidence(
+    service,
+    request_data,
+    snapshot,
+    db_path,
+    failure_status,
+):
+
+    service._investigator.investigate.return_value = (
+        InvestigationOutcome(
+            invoice_id=request_data.invoice_id,
+            status=failure_status,
+            error_message="Simulated investigation failure",
+        )
+    )
+
+    first = service.investigate_invoice(request_data)
+    second = service.investigate_invoice(request_data)
+
+    assert first.investigation_id != second.investigation_id
+
+    for record in [first, second]:
+
+        assert record.outcome.status == failure_status
+        assert record.outcome.report is None
+        assert record.review_status is None
+
+        assert service.get_investigation(
+            record.investigation_id
+        ) == record
+
+    assert service.count_invoice_investigations(
+        request_data.invoice_id
+    ) == 2
+
+    conn = get_connection(db_path)
+
+    try:
+
+        latest = get_latest_reconciliation_result(
+            conn,
+            request_data.invoice_id,
+        )
+
+        assert latest == snapshot
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM investigation_reviews"
+        ).fetchone()[0] == 0
+
+    finally:
+
+        conn.close()

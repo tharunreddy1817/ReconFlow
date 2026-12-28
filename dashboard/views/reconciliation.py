@@ -943,6 +943,7 @@ def render_batch_reconciliation(
     if execute and confirmed and can_execute:
 
         st.session_state.last_reconciliation_result = None
+        st.session_state.last_batch_run = None
 
         try:
 

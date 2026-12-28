@@ -23,6 +23,7 @@ from app.schemas.ingestion import (
     IngestionStatus,
 )
 
+from datetime import timedelta
 
 @pytest.fixture
 def conn(tmp_path):
@@ -349,3 +350,61 @@ def test_transaction_rollback(conn):
         conn,
         record.ingestion_id,
     ) is None
+
+def test_reject_modified_start_timestamp(conn):
+
+    record = make_record()
+
+    with conn:
+        insert_ingestion_record(conn, record)
+
+    updated = finalize(
+        record,
+        IngestionStatus.INGESTED,
+        document_type="INVOICE",
+        entity_id="INV-TEST",
+        started_at=record.started_at - timedelta(seconds=1),
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Start timestamp cannot be modified",
+    ):
+
+        with conn:
+            update_ingestion_record(conn, updated)
+
+    assert get_ingestion_record(
+        conn,
+        record.ingestion_id,
+    ) == record
+
+def test_ingestion_finalization_zero_rows(conn):
+
+    record = make_record()
+
+    with conn:
+        insert_ingestion_record(conn, record)
+
+    conn.execute("""
+        CREATE TEMP TRIGGER ignore_ingestion_update
+        BEFORE UPDATE ON document_ingestions
+        BEGIN
+            SELECT RAISE(IGNORE);
+        END;
+    """)
+
+    updated = successful_record(record)
+
+    with pytest.raises(
+        ValueError,
+        match="Ingestion record could not be finalized",
+    ):
+
+        with conn:
+            update_ingestion_record(conn, updated)
+
+    assert get_ingestion_record(
+        conn,
+        record.ingestion_id,
+    ) == record

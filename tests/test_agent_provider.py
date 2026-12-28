@@ -19,6 +19,7 @@ from app.agent.providers.openai_provider import (
     OpenAIProvider,
 )
 
+import app.agent.providers.openai_provider as provider_module
 
 @pytest.fixture
 def config():
@@ -597,3 +598,191 @@ def test_empty_final_response(
             ],
             tools=[],
         )
+
+def test_client_initialization_failure_sanitized(
+    config,
+    monkeypatch,
+):
+
+    constructor = MagicMock(
+        side_effect=OpenAIError(
+            "Private initialization diagnostic"
+        )
+    )
+
+    monkeypatch.setattr(
+        provider_module,
+        "OpenAI",
+        constructor,
+    )
+
+    with pytest.raises(
+        ProviderConfigurationError
+    ) as exc_info:
+
+        OpenAIProvider(
+            config=config,
+            api_key="test-key",
+        )
+
+    assert str(exc_info.value) == (
+        "Unable to initialize OpenAI client"
+    )
+
+    assert exc_info.value.__suppress_context__
+
+    constructor.assert_called_once()
+
+def test_unsupported_tool_call_type(
+    provider,
+    client,
+):
+
+    raw_call = make_raw_tool_call()
+    raw_call.type = "unsupported"
+
+    client.chat.completions.create.return_value = (
+        make_response(
+            tool_calls=[raw_call],
+            finish_reason="tool_calls",
+        )
+    )
+
+    with pytest.raises(
+        ProviderResponseError,
+        match="Unsupported tool call type",
+    ):
+
+        provider.generate(
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Investigate invoice",
+                }
+            ],
+            tools=[],
+        )
+
+@pytest.mark.parametrize(
+    "call_id, name",
+    [
+        ("", "get_invoice"),
+        ("call-001", ""),
+    ],
+)
+def test_invalid_tool_call_structure(
+    provider,
+    client,
+    call_id,
+    name,
+):
+
+    client.chat.completions.create.return_value = (
+        make_response(
+            tool_calls=[
+                make_raw_tool_call(
+                    call_id=call_id,
+                    name=name,
+                )
+            ],
+            finish_reason="tool_calls",
+        )
+    )
+
+    with pytest.raises(
+        ProviderResponseError,
+        match="Invalid tool call structure",
+    ):
+
+        provider.generate(
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Investigate invoice",
+                }
+            ],
+            tools=[],
+        )
+
+def test_final_response_contains_tool_calls(
+    provider,
+    client,
+):
+
+    client.chat.completions.create.return_value = (
+        make_response(
+            content="Investigation completed.",
+            tool_calls=[make_raw_tool_call()],
+            finish_reason="stop",
+        )
+    )
+
+    with pytest.raises(
+        ProviderResponseError,
+        match="Unexpected tool calls in final response",
+    ):
+
+        provider.generate(
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Investigate invoice",
+                }
+            ],
+            tools=[],
+        )
+
+@pytest.mark.parametrize(
+    "malformation",
+    [
+        "missing_choices",
+        "invalid_choices",
+        "invalid_token_usage",
+        "missing_message",
+    ],
+)
+def test_malformed_provider_response_sanitized(
+    provider,
+    client,
+    malformation,
+):
+
+    response = make_response(
+        content="Investigation completed."
+    )
+
+    if malformation == "missing_choices":
+        del response.choices
+
+    elif malformation == "invalid_choices":
+        response.choices = 123
+
+    elif malformation == "invalid_token_usage":
+        response.usage.prompt_tokens = -1
+
+    elif malformation == "missing_message":
+        del response.choices[0].message
+
+    client.chat.completions.create.return_value = (
+        response
+    )
+
+    with pytest.raises(
+        ProviderResponseError
+    ) as exc_info:
+
+        provider.generate(
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Investigate invoice",
+                }
+            ],
+            tools=[],
+        )
+
+    assert str(exc_info.value) == (
+        "Unable to parse provider response"
+    )
+
+    assert exc_info.value.__suppress_context__

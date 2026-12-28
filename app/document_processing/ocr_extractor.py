@@ -114,6 +114,13 @@ def extract_text_regions(
         scores = data["rec_scores"]
         polygons = data["rec_polys"]
 
+        if not (len(texts) == len(scores) == len(polygons)):
+
+            raise ValueError(
+                "Inconsistent OCR response: text, confidence "
+                "and polygon counts do not match."
+            )
+
         for text, score, polygon in zip(
             texts,
             scores,

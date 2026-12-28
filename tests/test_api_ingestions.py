@@ -19,6 +19,13 @@ from app.schemas.ingestion import (
     IngestionStatus,
 )
 
+from unittest.mock import Mock
+
+from app.api.routes.ingestions import (
+    sanitize_ingestion_record,
+)
+
+from app.schemas.ingestion import IngestionStatus
 
 BASE_URL = "/api/v1/ingestions"
 
@@ -328,3 +335,43 @@ def test_empty_ingestion_history(tmp_path):
 
         assert data["total"] == 0
         assert data["items"] == []
+
+@pytest.mark.parametrize(
+    "status, expected_message",
+    [
+        (
+            IngestionStatus.FAILED,
+            "Document processing failed.",
+        ),
+        (
+            IngestionStatus.CONFLICT,
+            "Document conflicts with an existing record.",
+        ),
+    ],
+)
+def test_ingestion_error_sanitization(
+    status,
+    expected_message,
+):
+
+    record = Mock()
+
+    record.status = status
+
+    record.error_message = (
+        "Private internal diagnostic"
+    )
+
+    sanitized = sanitize_ingestion_record(record)
+
+    record.model_copy.assert_called_once_with(
+        update={
+            "error_message": expected_message
+        }
+    )
+
+    assert sanitized is record.model_copy.return_value
+
+    assert record.error_message == (
+        "Private internal diagnostic"
+    )

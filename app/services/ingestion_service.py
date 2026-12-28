@@ -613,7 +613,8 @@ class IngestionService:
             OSError,
             ValueError,
             TypeError,
-            sqlite3.IntegrityError,
+            RuntimeError,
+            sqlite3.Error,
         ) as exc:
 
             return self._record_failure(

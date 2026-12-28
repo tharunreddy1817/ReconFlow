@@ -892,3 +892,144 @@ def test_execution_serializable(
 
     assert payload["completed_at"] is not None
 
+@pytest.mark.parametrize(
+    "clock_values, expected_tool_calls, expected_steps",
+    [
+        ([0, 31], 0, 0),
+        ([0, 0, 31], 0, 1),
+        ([0, 0, 0, 31], 0, 1),
+        ([0, 0, 0, 0, 31], 1, 1),
+    ],
+    ids=[
+        "before-provider",
+        "after-provider",
+        "before-tool",
+        "after-tool",
+    ],
+)
+def test_deadline_execution_boundaries(
+    config,
+    registry,
+    monkeypatch,
+    clock_values,
+    expected_tool_calls,
+    expected_steps,
+):
+
+    clock = MagicMock(
+        side_effect=clock_values
+    )
+
+    monkeypatch.setattr(
+        executor_module,
+        "monotonic",
+        clock,
+    )
+
+    executor, provider = make_executor(
+        config,
+        [
+            make_tool_response(),
+            make_final_response(),
+        ],
+    )
+
+    result = executor.investigate(
+        make_request()
+    )
+
+    assert result.status == (
+        AgentStatus.LIMIT_REACHED
+    )
+
+    assert result.error_message == (
+        "Maximum investigation duration reached"
+    )
+
+    assert result.final_response is None
+    assert result.completed_at is not None
+
+    assert result.total_tool_calls == (
+        expected_tool_calls
+    )
+
+    assert registry.execute.call_count == (
+        expected_tool_calls
+    )
+
+    assert len(result.steps) == expected_steps
+
+def test_final_response_with_tool_calls_rejected(
+    config,
+    registry,
+):
+
+    response = make_tool_response()
+
+    response.finish_reason = FinishReason.STOP
+    response.content = "Investigation completed."
+
+    executor, provider = make_executor(
+        config,
+        [response],
+    )
+
+    result = executor.investigate(
+        make_request()
+    )
+
+    assert result.status == AgentStatus.FAILED
+
+    assert result.error_message == (
+        "Unexpected tool calls in final response"
+    )
+
+    assert result.final_response is None
+    assert result.total_tool_calls == 0
+
+    registry.execute.assert_not_called()
+
+@pytest.mark.parametrize(
+    "total_tokens",
+    [5000, 5001, 10000],
+)
+def test_token_budget_blocks_tool_execution(
+    config,
+    registry,
+    total_tokens,
+):
+
+    response = make_tool_response()
+
+    response.usage = TokenUsage(
+        input_tokens=total_tokens - 1,
+        output_tokens=1,
+    )
+
+    executor, provider = make_executor(
+        config,
+        [response],
+    )
+
+    result = executor.investigate(
+        make_request()
+    )
+
+    assert result.status == (
+        AgentStatus.LIMIT_REACHED
+    )
+
+    assert result.error_message == (
+        "Maximum investigation token budget reached"
+    )
+
+    assert (
+        result.total_input_tokens
+        + result.total_output_tokens
+    ) == total_tokens
+
+    assert result.total_tool_calls == 0
+    assert result.final_response is None
+
+    registry.execute.assert_not_called()
+

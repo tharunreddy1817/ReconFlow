@@ -174,3 +174,157 @@ def test_invalid_date():
             text,
             DocumentType.GOODS_RECEIPT
         )
+
+@pytest.mark.parametrize(
+    "currency",
+    ["EUR", "GBP", "INR", "CAD"],
+)
+def test_unsupported_currency(currency):
+
+    text = f"""
+    PURCHASE ORDER
+    Purchase Order ID: PO-001
+    Supplier ID: SUP-001
+    Order Date: 2026-12-19
+    Currency: {currency}
+    Total Amount: 100.00
+    """
+
+    with pytest.raises(
+        ValueError,
+        match="Unsupported currency",
+    ):
+        extract_header(
+            text,
+            DocumentType.PURCHASE_ORDER,
+        )
+
+def test_currency_normalization():
+
+    text = """
+    PURCHASE ORDER
+    Purchase Order ID: PO-001
+    Supplier ID: SUP-001
+    Order Date: 2026-12-19
+    Currency: usd
+    Total Amount: 100.00
+    """
+
+    result = extract_header(
+        text,
+        DocumentType.PURCHASE_ORDER,
+    )
+
+    assert result["currency"] == "USD"
+
+def test_identical_repeated_header_fields():
+
+    text = """
+    Invoice ID: INV-001
+    Invoice ID: INV-001
+    Invoice ID: INV-001
+    """
+
+    assert extract_field(
+        text,
+        "Invoice ID",
+    ) == "INV-001"
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "Invoice ID:",
+        "Invoice ID:   ",
+        "Supplier ID: SUP-001",
+    ],
+)
+def test_missing_or_blank_field(text):
+
+    assert extract_field(
+        text,
+        "Invoice ID",
+    ) is None
+
+from decimal import InvalidOperation
+
+
+def test_money_decimal_conversion_failure(monkeypatch):
+
+    def fail_decimal(*args, **kwargs):
+
+        raise InvalidOperation("Decimal conversion failed")
+
+    monkeypatch.setattr(
+        "app.information_extraction.header_extractor.Decimal",
+        fail_decimal,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Invalid monetary value",
+    ) as exc_info:
+
+        parse_money_to_cents("100.00")
+
+    assert isinstance(
+        exc_info.value.__cause__,
+        InvalidOperation,
+    )
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "1,00.00",
+        "12,34.56",
+        "100",
+        "100.0",
+        "100.000",
+        "NaN",
+        "Infinity",
+        "1e3",
+        "$-100.00",
+    ],
+)
+def test_malformed_monetary_values(value):
+
+    with pytest.raises(
+        ValueError,
+        match="Invalid monetary value",
+    ):
+        parse_money_to_cents(value)
+
+@pytest.mark.parametrize(
+    "value,valid",
+    [
+        ("2024-02-29", True),
+        ("2026-02-29", False),
+        ("2026-04-31", False),
+    ],
+)
+def test_header_date_boundaries(value, valid):
+
+    text = f"""
+    GOODS RECEIPT NOTE
+    Receipt ID: GR-001
+    Purchase Order ID: PO-001
+    Receipt Date: {value}
+    """
+
+    if valid:
+
+        result = extract_header(
+            text,
+            DocumentType.GOODS_RECEIPT,
+        )
+
+        assert result["receipt_date"] == date.fromisoformat(value)
+
+    else:
+
+        with pytest.raises(ValueError):
+
+            extract_header(
+                text,
+                DocumentType.GOODS_RECEIPT,
+            )

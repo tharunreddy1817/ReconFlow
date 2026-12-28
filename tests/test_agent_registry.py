@@ -19,6 +19,7 @@ from app.agent.tools.base import (
     RecordNotFoundError,
 )
 
+from app.agent import registry as registry_module
 
 @pytest.fixture
 def registry(tmp_path, monkeypatch):
@@ -675,3 +676,119 @@ def test_invalid_arguments_rejected_before_execution(
     )
 
     assert executed is False
+
+def test_duplicate_tool_registration_rejected(
+    agent_integration_db,
+    agent_invoice,
+    agent_integration_config,
+    monkeypatch,
+):
+
+    definitions = (
+        registry_module.build_tool_definitions()
+    )
+
+    duplicate_definitions = (
+        *definitions,
+        definitions[0],
+    )
+
+    monkeypatch.setattr(
+        registry_module,
+        "build_tool_definitions",
+        lambda: duplicate_definitions,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Duplicate tool names detected",
+    ):
+
+        registry_module.ToolRegistry(
+            invoice_id=agent_invoice.invoice_id,
+            db_path=agent_integration_db,
+            config=agent_integration_config,
+        )
+
+def test_registry_recovers_after_unauthorized_call(
+    registry,
+):
+
+    unauthorized_call = ToolCall(
+        call_id="unauthorized-call",
+        tool_name="get_invoice",
+        arguments={
+            "invoice_id": (
+                registry.scope.invoice_id + "-OTHER"
+            ),
+        },
+    )
+
+    rejected = registry.execute(
+        unauthorized_call
+    )
+
+    assert rejected.status == (
+        ToolExecutionStatus.FAILED
+    )
+
+    assert rejected.data is None
+
+    authorized_call = ToolCall(
+        call_id="authorized-call",
+        tool_name="get_invoice",
+        arguments={
+            "invoice_id": registry.scope.invoice_id,
+        },
+    )
+
+    accepted = registry.execute(
+        authorized_call
+    )
+
+    assert accepted.status == (
+        ToolExecutionStatus.SUCCESS
+    )
+
+    assert accepted.data is not None
+
+    assert registry.scope.invoice_id == (
+        authorized_call.arguments["invoice_id"]
+    )
+
+@pytest.mark.parametrize(
+    "tool_name",
+    [
+        "execute_sql",
+        "approve_payment",
+        "update_invoice",
+        "delete_invoice",
+        "read_file",
+        "execute_command",
+        "get_invoice ",
+        "GET_INVOICE",
+    ],
+)
+def test_unauthorized_capabilities_rejected(
+    registry,
+    tool_name,
+):
+
+    call = ToolCall(
+        call_id="unauthorized-capability",
+        tool_name=tool_name,
+        arguments={},
+    )
+
+    result = registry.execute(call)
+
+    assert result.status == (
+        ToolExecutionStatus.FAILED
+    )
+
+    assert result.data is None
+
+    assert result.error_message == (
+        "Tool could not retrieve "
+        "the requested evidence"
+    )

@@ -2,6 +2,12 @@ from unittest.mock import patch
 
 from dashboard.components import investigation_report
 
+from contextlib import nullcontext
+from unittest.mock import MagicMock
+
+import pytest
+
+from dashboard.components import evidence
 
 def make_investigation(
     status="COMPLETED",
@@ -235,4 +241,248 @@ def test_unknown_financial_impact_is_preserved():
         assert disputed_metric.value == "Unknown"
 
         streamlit.warning.assert_called_once()
+
+def test_empty_evidence_references():
+
+    with patch.object(evidence, "st") as streamlit:
+
+        evidence.render_evidence_references([])
+
+        streamlit.caption.assert_called_once_with(
+            "No evidence references available."
+        )
+
+        streamlit.container.assert_not_called()
+
+
+def test_populated_evidence_references():
+
+    references = [
+        {
+            "call_id": "CALL-001",
+            "description": "Purchase order evidence",
+        },
+        {
+            "call_id": "CALL-002",
+            "description": "Invoice evidence",
+        },
+    ]
+
+    with patch.object(evidence, "st") as streamlit:
+
+        streamlit.container.return_value = nullcontext()
+
+        evidence.render_evidence_references(references)
+
+        assert streamlit.container.call_count == 2
+
+        streamlit.text.assert_any_call(
+            "Tool call ID: CALL-001"
+        )
+
+        streamlit.text.assert_any_call(
+            "Tool call ID: CALL-002"
+        )
+
+        streamlit.text.assert_any_call(
+            "Purchase order evidence"
+        )
+
+        streamlit.text.assert_any_call(
+            "Invoice evidence"
+        )
+
+@pytest.mark.parametrize(
+    "renderer,message",
+    [
+        (
+            investigation_report.render_investigation_findings,
+            "No investigation findings available.",
+        ),
+        (
+            investigation_report.render_resolution_recommendations,
+            "No resolution recommendations available.",
+        ),
+    ],
+)
+def test_empty_report_sections(renderer, message):
+
+    with patch.object(
+        investigation_report,
+        "st",
+    ) as streamlit:
+
+        renderer([])
+
+        streamlit.info.assert_called_once_with(message)
+
+        streamlit.expander.assert_not_called()
+
+@pytest.mark.parametrize(
+    "causes",
+    [
+        [],
+        ["Supplier pricing error", "Outdated purchase order"],
+    ],
+)
+def test_possible_causes_are_not_confirmed_facts(causes):
+
+    references = [
+        {
+            "call_id": "CALL-001",
+            "description": "Price discrepancy evidence",
+        },
+    ]
+
+    finding = {
+        "exception_type": "PRICE_MISMATCH",
+        "exception_index": 0,
+        "explanation": "Invoice price differs from PO price.",
+        "possible_causes": causes,
+        "evidence": references,
+    }
+
+    with (
+        patch.object(
+            investigation_report,
+            "st",
+        ) as streamlit,
+        patch.object(
+            investigation_report,
+            "render_evidence_references",
+        ) as renderer,
+    ):
+
+        streamlit.expander.return_value = nullcontext()
+
+        investigation_report.render_investigation_findings(
+            [finding]
+        )
+
+        streamlit.text.assert_any_call(
+            finding["explanation"]
+        )
+
+        renderer.assert_called_once_with(references)
+
+        captions = [
+            call.args[0]
+            for call in streamlit.caption.call_args_list
+        ]
+
+        disclaimer = (
+            "Possible causes are hypotheses, "
+            "not confirmed facts."
+        )
+
+        assert (disclaimer in captions) == bool(causes)
+
+def test_recommendation_requires_human_approval():
+
+    references = [
+        {
+            "call_id": "CALL-001",
+            "description": "Invoice discrepancy",
+        },
+    ]
+
+    recommendation = {
+        "action": "REQUEST_CORRECTED_INVOICE",
+        "exception_index": 0,
+        "rationale": "Invoice price exceeds agreed price.",
+        "evidence": references,
+    }
+
+    with (
+        patch.object(
+            investigation_report,
+            "st",
+        ) as streamlit,
+        patch.object(
+            investigation_report,
+            "render_evidence_references",
+        ) as renderer,
+    ):
+
+        streamlit.expander.return_value = nullcontext()
+
+        investigation_report.render_resolution_recommendations(
+            [recommendation]
+        )
+
+        streamlit.warning.assert_called_once_with(
+            "Human approval is required "
+            "before taking this action."
+        )
+
+        streamlit.text.assert_any_call(
+            recommendation["rationale"]
+        )
+
+        renderer.assert_called_once_with(references)
+
+def test_empty_investigation_uncertainties():
+
+    with patch.object(
+        investigation_report,
+        "st",
+    ) as streamlit:
+
+        investigation_report.render_investigation_uncertainties(
+            []
+        )
+
+        streamlit.caption.assert_called_once_with(
+            "No additional uncertainties "
+            "were reported by the agent."
+        )
+
+        streamlit.warning.assert_not_called()
+
+
+def test_multiple_investigation_uncertainties():
+
+    uncertainties = [
+        "Receipt information is incomplete.",
+        "Supplier intent cannot be determined.",
+    ]
+
+    with patch.object(
+        investigation_report,
+        "st",
+    ) as streamlit:
+
+        investigation_report.render_investigation_uncertainties(
+            uncertainties
+        )
+
+        assert streamlit.warning.call_count == 2
+
+        for uncertainty in uncertainties:
+
+            streamlit.warning.assert_any_call(
+                uncertainty
+            )
+
+
+def test_unavailable_execution_statistics():
+
+    with (
+        patch.object(
+            investigation_report,
+            "st",
+        ) as streamlit,
+        patch.object(
+            investigation_report,
+            "render_metrics",
+        ) as metrics,
+    ):
+
+        investigation_report.render_execution_summary(None)
+
+        streamlit.info.assert_called_once_with(
+            "Execution statistics are unavailable."
+        )
+
+        metrics.assert_not_called()
 

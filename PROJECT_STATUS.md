@@ -2384,3 +2384,117 @@ The dashboard integrates existing backend capabilities without duplicating finan
 ### Next Milestone
 
 Day 13 — System reliability, security hardening, test isolation and remaining edge-case verification.
+
+## Day 13 — System Reliability, Security and Regression Testing
+
+**Status:** Implementation and verification completed; Git checkpoint pending.
+
+### Objectives
+
+- Strengthen automated regression coverage across the backend, AI investigation agent and dashboard.
+- Verify financial correctness, transaction integrity and exception handling.
+- Improve test isolation and repository reproducibility.
+- Establish continuous integration and dependency security auditing.
+
+### Completed Tasks
+
+- [x] 13.1 — Project audit and baseline verification
+- [x] 13.2 — Coverage infrastructure and test isolation
+- [x] 13.3 — Reconciliation and product matching edge cases
+- [x] 13.4 — Document processing and ingestion reliability
+- [x] 13.5 — Database transactions and concurrency
+- [x] 13.6 — REST API security and failure handling
+- [x] 13.7 — AI investigation agent security and reliability
+- [x] 13.8 — Dashboard and human review reliability
+- [x] 13.9 — Dependency security and CI configuration
+- [x] 13.10 — Final regression and verification
+- [x] Day 13 Git checkpoint
+
+### Testing Results
+
+| Metric | Baseline | Day 13 Final |
+|---|---:|---:|
+| Automated tests passed | 1,599 | 2,094 |
+| Statement coverage | 91.41% | 98.15% |
+| Branch coverage | 82.47% | 95.02% |
+| Combined coverage | 89.41% | 97.45% |
+| Missing statements | 521 | 112 |
+| Missing branches | 306 | 87 |
+| Partial branches | 226 | 81 |
+| Regression duration | 572.77s | 615.82s |
+
+Added 495 automated tests, representing 30.96% test suite growth. Combined coverage improved by 8.04 percentage points.
+
+The full regression passed in an isolated repository using the existing Python environment. A subsequent health-test isolation correction passed 14 targeted regression tests without regenerating full-suite coverage.
+
+### Reliability Improvements
+
+- Added validation for inconsistent OCR text, confidence and polygon arrays.
+- Expanded ingestion failure handling to include runtime and SQLite errors.
+- Prevented stale batch reconciliation responses from remaining visible during subsequent execution attempts.
+- Added explicit database path support to synthetic data import utilities.
+- Replaced development database dependencies with generated temporary test databases.
+- Generated native PDF fixtures from tracked synthetic datasets.
+- Isolated health endpoint tests from the default application database.
+
+### Security and Failure-Handling Verification
+
+Expanded automated verification of:
+
+- Malformed documents, unsafe filenames and upload size restrictions.
+- API error sanitization and database failure handling.
+- Transaction rollback, database locking and concurrent operations.
+- Scoped, read-only AI investigation tools.
+- Agent execution limits, malformed provider responses and invalid tool arguments.
+- Evidence validation and resolution policy enforcement.
+- Stale investigation evidence and conflicting human review decisions.
+- Dashboard error states and duplicate action prevention.
+
+### Reconciliation Regression Results
+
+| Metric | Result |
+|---|---:|
+| Synthetic ground-truth scenarios | 300 |
+| Invoices processed | 330 |
+| Exception exact-match accuracy | 100% |
+| Reconciliation status accuracy | 100% |
+| Exception detection micro F1 | 100% |
+| Exception detection macro F1 | 100% |
+| Product mapping accuracy | 96.91% |
+| Correct product mappings | 942/972 |
+
+All reconciliation evaluation metrics remained unchanged from the baseline. Production matching thresholds and reconciliation algorithms were not modified.
+
+### Database Integrity
+
+- SQLite integrity check passed.
+- No foreign key violations.
+- All 15 table record counts remained unchanged.
+- Development database SHA256 matched the original Day 13 baseline.
+- Concurrent review and reconciliation operations passed targeted verification.
+
+### Development Infrastructure
+
+- Added centralized pytest and coverage configuration.
+- Added pytest-cov, coverage and pytest-xdist development dependencies.
+- Updated runtime, development and locked dependency requirements.
+- Verified dependency consistency and successful dry-run dependency resolution.
+- Configured GitHub Actions for automated regression testing and dependency auditing.
+- Configured coverage and test-result artifact generation.
+- Excluded generated reports and local security artifacts from version control.
+
+### Known Limitations and Open Issues
+
+- Dependency auditing reported CVE-2026-137940 in Pillow 13.0.0. No fixed version was reported by the auditor.
+- Hosted GitHub Actions execution and fresh dependency installation remain unverified.
+- Full-suite parallel execution has not been formally benchmarked and validated.
+- The isolated regression reused the existing Python environment.
+- Complete post-correction database isolation was verified through targeted tests rather than another full regression.
+- Reconciliation metrics are based on synthetic data and do not establish real-world invoice accuracy.
+- Product mapping retains 30 incorrect mappings on the reconciliation evaluation dataset.
+- Mock-provider tests establish agent control-flow and validation behavior, not live LLM investigation quality.
+- Authentication, role-based authorization and production-scale infrastructure remain outside the current MVP.
+
+### Next Milestone
+
+Day 14 — Formal AI investigation evaluation, evidence-grounding assessment, resolution recommendation evaluation and agent performance analysis.

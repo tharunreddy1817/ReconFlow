@@ -19,6 +19,17 @@ from app.api.utils.uploads import (
     validate_file_content,
 )
 
+import warnings
+
+from io import BytesIO
+from unittest.mock import Mock
+
+from fastapi import HTTPException, UploadFile
+from PIL import Image
+
+from app.api.utils import uploads
+
+from unittest.mock import MagicMock
 
 @pytest.mark.parametrize(
     "filename",
@@ -232,3 +243,210 @@ def test_mismatched_image_extension(tmp_path):
         validate_file_content(path)
 
     assert exc.value.status_code == 415
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        ".",
+        "..",
+        "invoice.pdf.",
+        " invoice.pdf",
+        "invoice.pdf ",
+    ],
+)
+def test_invalid_filename_boundaries(filename):
+
+    with pytest.raises(HTTPException) as exc:
+
+        uploads.validate_filename(filename)
+
+    assert exc.value.status_code == 400
+
+def test_filename_exact_byte_limit():
+
+    filename = "a" * 251 + ".pdf"
+
+    assert len(filename.encode("utf-8")) == 255
+
+    assert uploads.validate_filename(filename) == filename
+
+@pytest.mark.parametrize(
+    "filename, expected_bytes",
+    [
+        ("a" * 252 + ".pdf", 256),
+        ("é" * 126 + ".pdf", 256),
+    ],
+)
+def test_filename_exceeds_byte_limit(
+    filename,
+    expected_bytes,
+):
+
+    assert len(filename.encode("utf-8")) == expected_bytes
+
+    with pytest.raises(HTTPException) as exc:
+
+        uploads.validate_filename(filename)
+
+    assert exc.value.status_code == 400
+
+    assert exc.value.detail == "File name is too long."
+
+def test_valid_unicode_filename():
+
+    filename = "é" * 125 + ".pdf"
+
+    assert len(filename.encode("utf-8")) == 254
+
+    assert uploads.validate_filename(filename) == filename
+
+@pytest.mark.parametrize(
+    "exception_type",
+    [
+        Image.DecompressionBombWarning,
+        Image.DecompressionBombError,
+    ],
+)
+def test_decompression_bomb_rejected(
+    tmp_path,
+    monkeypatch,
+    exception_type,
+):
+
+    path = tmp_path / "invoice.png"
+
+    def reject_image(*args, **kwargs):
+
+        raise exception_type(
+            "Simulated oversized image"
+        )
+
+    monkeypatch.setattr(
+        uploads.Image,
+        "open",
+        reject_image,
+    )
+
+    with pytest.raises(HTTPException) as exc:
+
+        uploads.validate_image_content(
+            path,
+            expected_format="PNG",
+        )
+
+    assert exc.value.status_code == 413
+
+    assert exc.value.detail == (
+        "Image dimensions are too large."
+    )
+
+def test_decompression_warning_promoted_to_error(
+    tmp_path,
+    monkeypatch,
+):
+
+    path = tmp_path / "invoice.png"
+
+    def warn_on_open(*args, **kwargs):
+
+        warnings.warn(
+            "Simulated decompression warning",
+            Image.DecompressionBombWarning,
+        )
+
+        pytest.fail(
+            "Decompression warning was not intercepted"
+        )
+
+    monkeypatch.setattr(
+        uploads.Image,
+        "open",
+        warn_on_open,
+    )
+
+    with pytest.raises(HTTPException) as exc:
+
+        uploads.validate_image_content(
+            path,
+            expected_format="PNG",
+        )
+
+    assert exc.value.status_code == 413
+
+def test_content_validator_unsupported_extension(
+    tmp_path,
+):
+
+    path = tmp_path / "invoice.txt"
+
+    path.write_bytes(b"Unsupported document")
+
+    with pytest.raises(HTTPException) as exc:
+
+        uploads.validate_file_content(path)
+
+    assert exc.value.status_code == 415
+
+    assert exc.value.detail == "Unsupported file type."
+
+def test_image_decoding_failure(
+    tmp_path,
+    monkeypatch,
+):
+
+    path = tmp_path / "invoice.png"
+
+    verified_image = Mock()
+
+    verified_image.format = "PNG"
+    verified_image.size = (100, 100)
+
+    decoded_image = Mock()
+
+    decoded_image.load.side_effect = OSError(
+        "Simulated decoding failure"
+    )
+
+    first_context = MagicMock()
+
+    first_context.__enter__.return_value = (
+        verified_image
+    )
+
+    second_context = MagicMock()
+
+    second_context.__enter__.return_value = (
+        decoded_image
+    )
+
+    open_image = Mock(
+        side_effect=[
+            first_context,
+            second_context,
+        ]
+    )
+
+    monkeypatch.setattr(
+        uploads.Image,
+        "open",
+        open_image,
+    )
+
+    with pytest.raises(HTTPException) as exc:
+
+        uploads.validate_image_content(
+            path,
+            expected_format="PNG",
+        )
+
+    assert exc.value.status_code == 400
+
+    assert exc.value.detail == (
+        "Invalid or corrupted image."
+    )
+
+    verified_image.verify.assert_called_once()
+
+    decoded_image.load.assert_called_once()
+
+    assert open_image.call_count == 2

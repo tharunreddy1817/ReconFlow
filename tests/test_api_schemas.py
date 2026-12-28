@@ -12,6 +12,9 @@ from app.api.schemas import (
     BatchReconciliationResponse,
 )
 
+from app.schemas.dashboard import ReconciliationSummary
+
+from app.schemas.reconciliation import ExceptionType
 
 def test_health_response():
     response = HealthResponse(
@@ -110,3 +113,109 @@ def test_batch_response():
     assert response.succeeded == 1
     assert response.failed == 1
     assert len(response.errors) == 1
+
+def test_batch_request_explicit_null():
+
+    request = BatchReconciliationRequest(
+        invoice_ids=None
+    )
+
+    assert request.invoice_ids is None
+
+def test_batch_request_normalized_duplicate_ids():
+
+    with pytest.raises(
+        ValidationError,
+        match="Duplicate invoice IDs",
+    ):
+
+        BatchReconciliationRequest(
+            invoice_ids=[
+                "INV-00001",
+                " INV-00001 ",
+            ]
+        )
+
+def test_batch_request_maximum_size():
+
+    invoice_ids = [
+        f"INV-{i:05d}"
+        for i in range(500)
+    ]
+
+    request = BatchReconciliationRequest(
+        invoice_ids=invoice_ids
+    )
+
+    assert request.invoice_ids is not None
+    assert len(request.invoice_ids) == 500
+
+def test_batch_request_exceeds_maximum_size():
+
+    invoice_ids = [
+        f"INV-{i:05d}"
+        for i in range(501)
+    ]
+
+    with pytest.raises(ValidationError):
+
+        BatchReconciliationRequest(
+            invoice_ids=invoice_ids
+        )
+
+@pytest.mark.parametrize(
+    "overrides, expected_error",
+    [
+        (
+            {"total_invoices": 1},
+            "Invoice counts are inconsistent",
+        ),
+        (
+            {"matched_invoices": 1},
+            "Reconciliation status counts are inconsistent",
+        ),
+        (
+            {"unknown_disputed_amount_invoices": 1},
+            "Unknown disputed amount count is invalid",
+        ),
+        (
+            {
+                "exception_counts": {
+                    ExceptionType.PRICE_MISMATCH: -1
+                }
+            },
+            "Exception counts cannot be negative",
+        ),
+        (
+            {"total_exceptions": 1},
+            "Exception counts are inconsistent",
+        ),
+    ],
+)
+def test_invalid_reconciliation_summary(
+    overrides,
+    expected_error,
+):
+
+    data = {
+        "total_invoices": 0,
+        "reconciled_invoices": 0,
+        "unreconciled_invoices": 0,
+        "matched_invoices": 0,
+        "exception_invoices": 0,
+        "review_required_invoices": 0,
+        "total_invoice_amount_cents": 0,
+        "known_disputed_amount_cents": 0,
+        "unknown_disputed_amount_invoices": 0,
+        "total_exceptions": 0,
+        "exception_counts": {},
+    }
+
+    data.update(overrides)
+
+    with pytest.raises(
+        ValidationError,
+        match=expected_error,
+    ):
+
+        ReconciliationSummary.model_validate(data)

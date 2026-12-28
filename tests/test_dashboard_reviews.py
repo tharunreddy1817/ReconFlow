@@ -46,6 +46,9 @@ from streamlit.testing.v1 import AppTest
 from dashboard.api_client import ReconFlowAPIClient
 from dashboard.config import DashboardConfig
 
+from unittest.mock import MagicMock
+
+from dashboard.views import reviews as review_view
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -1066,4 +1069,290 @@ def test_review_unicode_input():
         "APPROVED",
         "Reviewed — evidence is sufficient.",
     )
+
+@pytest.mark.parametrize(
+    "eligible,blocked",
+    [
+        (False, False),
+        (True, True),
+    ],
+)
+def test_review_form_safety_guards(
+    monkeypatch,
+    eligible,
+    blocked,
+):
+
+    streamlit = MagicMock()
+    client = MagicMock()
+
+    monkeypatch.setattr(
+        review_view,
+        "st",
+        streamlit,
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "is_review_eligible",
+        MagicMock(return_value=eligible),
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "is_review_submission_blocked",
+        MagicMock(return_value=blocked),
+    )
+
+    review_view.render_review_form(
+        client,
+        {
+            "investigation_id": "INVESTIGATION-001",
+        },
+    )
+
+    streamlit.form.assert_not_called()
+
+    streamlit.form_submit_button.assert_not_called()
+
+    assert client.mock_calls == []
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        "PENDING",
+        "INVALID",
+        "",
+    ],
+)
+def test_invalid_review_history_status(status):
+
+    client = MagicMock()
+
+    with pytest.raises(
+        ValueError,
+        match="Invalid review history status",
+    ):
+
+        review_view.load_review_history(
+            client,
+            review_status=status,
+            offset=0,
+        )
+
+    client.list_investigations.assert_not_called()
+
+def test_reset_review_history_state(monkeypatch):
+
+    streamlit = MagicMock()
+
+    streamlit.session_state = {
+        "review_history_offset": 100,
+        "selected_review_history_id": "INVESTIGATION-001",
+        "unrelated_state": "preserve",
+    }
+
+    monkeypatch.setattr(
+        review_view,
+        "st",
+        streamlit,
+    )
+
+    review_view.reset_review_history_pagination()
+
+    assert (
+        streamlit.session_state["review_history_offset"]
+        == 0
+    )
+
+    assert (
+        streamlit.session_state["selected_review_history_id"]
+        is None
+    )
+
+    assert (
+        streamlit.session_state["unrelated_state"]
+        == "preserve"
+    )
+
+@pytest.mark.parametrize(
+    "blocked,confirmed,expected_message",
+    [
+        (
+            True,
+            True,
+            "Review submission is currently blocked.",
+        ),
+        (
+            False,
+            False,
+            "Confirm that you have reviewed "
+            "the evidence and recommendations.",
+        ),
+    ],
+)
+def test_review_submission_early_safety_guards(
+    monkeypatch,
+    blocked,
+    confirmed,
+    expected_message,
+):
+
+    streamlit = MagicMock()
+    client = MagicMock()
+
+    monkeypatch.setattr(
+        review_view,
+        "st",
+        streamlit,
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "is_review_submission_blocked",
+        MagicMock(return_value=blocked),
+    )
+
+    review_view.submit_review_decision(
+        client,
+        "INVESTIGATION-001",
+        reviewer_id="REVIEWER-001",
+        decision="APPROVED",
+        comment="Reviewed evidence.",
+        confirmed=confirmed,
+    )
+
+    streamlit.warning.assert_called_once_with(
+        expected_message
+    )
+
+    assert client.mock_calls == []
+
+@pytest.mark.parametrize(
+    "investigation",
+    [
+        None,
+        {
+            "investigation_id": "INVESTIGATION-OTHER",
+        },
+        {
+            "investigation_id": "INVESTIGATION-001",
+            "status": "COMPLETED",
+            "review_status": "APPROVED",
+        },
+    ],
+)
+def test_review_submission_rejects_invalid_current_state(
+    monkeypatch,
+    investigation,
+):
+
+    streamlit = MagicMock()
+    client = MagicMock()
+
+    block_submission = MagicMock()
+    reset_form = MagicMock()
+
+    monkeypatch.setattr(
+        review_view,
+        "st",
+        streamlit,
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "is_review_submission_blocked",
+        MagicMock(return_value=False),
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "load_review_investigation",
+        MagicMock(return_value=investigation),
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "block_review_submission",
+        block_submission,
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "reset_review_form",
+        reset_form,
+    )
+
+    review_view.submit_review_decision(
+        client,
+        "INVESTIGATION-001",
+        reviewer_id="REVIEWER-001",
+        decision="APPROVED",
+        comment="Reviewed evidence.",
+        confirmed=True,
+    )
+
+    block_submission.assert_called_once_with(
+        "INVESTIGATION-001"
+    )
+
+    reset_form.assert_called_once_with(
+        "INVESTIGATION-001"
+    )
+
+    assert client.mock_calls == []
+
+    streamlit.success.assert_not_called()
+
+@pytest.mark.parametrize(
+    "blocked,eligible",
+    [
+        (False, True),
+        (True, False),
+    ],
+)
+def test_review_recovery_safety_guards(
+    monkeypatch,
+    blocked,
+    eligible,
+):
+
+    streamlit = MagicMock()
+    client = MagicMock()
+
+    monkeypatch.setattr(
+        review_view,
+        "st",
+        streamlit,
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "is_review_submission_blocked",
+        MagicMock(return_value=blocked),
+    )
+
+    monkeypatch.setattr(
+        review_view,
+        "is_review_eligible",
+        MagicMock(return_value=eligible),
+    )
+
+    review_view.render_review_submission_recovery(
+        client,
+        {
+            "investigation_id": "INVESTIGATION-001",
+        },
+    )
+
+    assert client.mock_calls == []
+
+    streamlit.button.assert_not_called()
+
+    if blocked and not eligible:
+
+        streamlit.info.assert_called_once_with(
+            "This investigation cannot receive "
+            "another review decision."
+        )
 

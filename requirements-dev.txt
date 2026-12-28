@@ -1,11 +1,14 @@
-
 # ReconFlow development and evaluation dependencies
 
-# Install application dependencies
+# Application dependencies
 -r requirements.txt
 
 # Automated testing
 pytest==9.2.0
+pytest-cov==7.1.0
+coverage==7.18.1
+pytest-xdist==3.9.0
+execnet==2.1.2
 
 # Synthetic document generation
 reportlab==5.1.3

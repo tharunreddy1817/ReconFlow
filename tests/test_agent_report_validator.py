@@ -603,3 +603,101 @@ def test_exception_specific_actions(
         exception_type,
         action,
     )
+
+@pytest.mark.parametrize(
+    "invalid_data",
+    [None, [], "invalid evidence"],
+)
+def test_invalid_authoritative_snapshot_data(
+    stored_result,
+    tool_result,
+    draft,
+    invalid_data,
+):
+
+    invalid_result = tool_result.model_copy(
+        update={"data": invalid_data}
+    )
+
+    validator = InvestigationReportValidator(
+        stored_result=stored_result,
+        tool_results=[invalid_result],
+    )
+
+    with pytest.raises(
+        InvestigationValidationError,
+        match="Missing reconciliation evidence",
+    ):
+        validator.validate(draft)
+
+@pytest.mark.parametrize(
+    "invalid_data",
+    [None, [], "invalid evidence"],
+)
+def test_referenced_tool_without_valid_data(
+    stored_result,
+    tool_result,
+    draft,
+    invalid_data,
+):
+
+    invalid_result = tool_result.model_copy(
+        update={
+            "call_id": "call-invalid",
+            "tool_name": "get_invoice",
+            "data": invalid_data,
+        }
+    )
+
+    draft.findings[0].evidence.append(
+        EvidenceReference(
+            call_id="call-invalid",
+            description="Additional invoice evidence",
+        )
+    )
+
+    validator = InvestigationReportValidator(
+        stored_result=stored_result,
+        tool_results=[
+            tool_result,
+            invalid_result,
+        ],
+    )
+
+    with pytest.raises(
+        InvestigationValidationError,
+        match="Evidence contains no valid data",
+    ):
+        validator.validate(draft)
+
+def test_report_financial_values_are_authoritative(
+    validator,
+    stored_result,
+    draft,
+):
+
+    report = validator.validate(draft)
+
+    assert report.invoice_id == (
+        stored_result.result.invoice_id
+    )
+
+    assert report.reconciliation_result_id == (
+        stored_result.result_id
+    )
+
+    assert report.invoice_total_cents == (
+        stored_result.result.invoice_total_cents
+    )
+
+    assert report.total_disputed_amount_cents == (
+        stored_result.result.total_disputed_amount_cents
+    )
+
+    assert report.reconciliation_status == (
+        stored_result.result.status
+    )
+
+    assert report.review_status == ReviewStatus.PENDING
+
+    assert report.requires_human_approval is True

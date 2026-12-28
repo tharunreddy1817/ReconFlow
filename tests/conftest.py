@@ -55,83 +55,84 @@ from app.services.investigation_service import (
     InvestigationService,
 )
 
-def reset_investigation_test_data(
-    db_path: Path,
-    source_path: Path,
-) -> None:
+from scripts.import_data import import_data
 
-    db_path = Path(db_path).resolve()
-    source_path = Path(source_path).resolve()
+from app.services.reconciliation_service import (
+    ReconciliationService,
+)
 
-    if db_path == source_path:
-
-        raise RuntimeError(
-            "Cannot reset the source database"
-        )
-
-    with closing(
-        sqlite3.connect(db_path)
-    ) as conn:
-
-        conn.execute("PRAGMA foreign_keys = ON")
-
-        with conn:
-
-            conn.execute(
-                "DELETE FROM investigation_reviews"
-            )
-
-            conn.execute(
-                "DELETE FROM investigations"
-            )
-
-            assert not conn.execute(
-                "PRAGMA foreign_key_check"
-            ).fetchall()
+from app.schemas.reconciliation_persistence import (
+    ReconciliationRunStatus,
+)
 
 @pytest.fixture(scope="session")
-def agent_integration_db(tmp_path_factory):
-
-    project_root = Path(__file__).resolve().parents[1]
-
-    source_db = (
-        project_root
-        / "data"
-        / "reconflow.db"
-    )
-
-    if not source_db.is_file():
-
-        pytest.fail(
-            "Synthetic ReconFlow database not found"
-        )
+def agent_seed_db(tmp_path_factory):
 
     directory = tmp_path_factory.mktemp(
-        "agent_integration"
+        "agent_seed"
     )
 
-    destination_db = (
-        directory / "integration.db"
+    db_path = directory / "seed.db"
+
+    import_data(db_path)
+
+    service = ReconciliationService(
+        db_path=db_path
     )
 
-    with read_only_connection(source_db) as source:
+    assert service.matching_config.strategy.value == "FUZZY"
 
-        destination = sqlite3.connect(
-            destination_db
-        )
+    run = service.reconcile_all_and_persist()
 
-        try:
+    assert run.status == ReconciliationRunStatus.COMPLETED
+    assert run.total_invoices == 330
+    assert run.successful_invoices == 330
+    assert run.failed_invoices == 0
+
+    with read_only_connection(db_path) as conn:
+
+        expected_counts = {
+            "invoices": 330,
+            "reconciliation_runs": 1,
+            "reconciliation_results": 330,
+            "investigations": 0,
+            "investigation_reviews": 0,
+        }
+
+        for table, expected in expected_counts.items():
+
+            count = conn.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0]
+
+            assert count == expected, table
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"
+
+        assert not conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall()
+
+    return db_path
+
+@pytest.fixture
+def agent_integration_db(
+    tmp_path,
+    agent_seed_db,
+):
+
+    destination_db = tmp_path / "integration.db"
+
+    with read_only_connection(agent_seed_db) as source:
+
+        with closing(
+            sqlite3.connect(destination_db)
+        ) as destination:
 
             source.backup(destination)
 
-        finally:
-
-            destination.close()
-
-    reset_investigation_test_data(
-        db_path=destination_db,
-        source_path=source_db
-    )
     return destination_db
 
 @pytest.fixture
@@ -695,3 +696,31 @@ def inject_transport_failure(
         return calls
 
     return configure
+
+@pytest.fixture(scope="session")
+def native_test_documents(tmp_path_factory):
+
+    output_dir = tmp_path_factory.mktemp(
+        "native_test_documents"
+    )
+
+    with pytest.MonkeyPatch.context() as patch:
+
+        patch.setattr(
+            generate_documents,
+            "OUTPUT_DIR",
+            output_dir,
+        )
+
+        generate_documents.main()
+
+    documents = list(output_dir.glob("*.pdf"))
+
+    assert len(documents) == 900
+
+    assert all(
+        document.stat().st_size > 0
+        for document in documents
+    )
+
+    return output_dir

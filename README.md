@@ -1313,3 +1313,74 @@ Authentication, role-based authorization, asynchronous background execution and 
 - [Dashboard Architecture](docs/dashboard_architecture.md)
 - [Dashboard Usage](docs/dashboard_usage.md)
 - [Project Development Progress](PROJECT_STATUS.md)
+
+## Testing and Quality Assurance
+
+ReconFlow includes automated unit, integration, security, concurrency and end-to-end tests covering its document processing pipeline, reconciliation engine, REST API, AI investigation agent, persistence layer and Streamlit dashboard.
+
+### Latest Verified Results
+
+| Metric | Result |
+|---|---:|
+| Automated tests passed | 2,094 |
+| Statement coverage | 98.15% |
+| Branch coverage | 95.02% |
+| Combined coverage | 97.45% |
+| Synthetic reconciliation scenarios | 300 |
+| Exception detection accuracy | 100% |
+| Reconciliation status accuracy | 100% |
+| Product mapping accuracy | 96.91% |
+
+Coverage was measured across the application and dashboard packages. Reconciliation accuracy was evaluated using synthetic ground-truth data.
+
+### Running Tests
+
+Install development dependencies:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+Run the complete test suite:
+
+```bash
+python -m pytest -q
+```
+
+Run tests for a specific component:
+
+```bash
+python -m pytest tests/test_reconciliation.py -q
+```
+
+Rerun previously failed tests:
+
+```bash
+python -m pytest --lf -q
+```
+
+Generate a coverage report:
+
+```bash
+python -m pytest --cov --cov-report=term-missing --cov-report=html -q
+```
+
+Identify slow tests:
+
+```bash
+python -m pytest --durations=15 -q
+```
+
+Tests use temporary databases, generated document fixtures and mocked AI providers where appropriate to reduce dependence on development resources and external services.
+
+### Continuous Integration
+
+GitHub Actions is configured to execute automated regression tests, generate coverage reports and audit locked dependencies for known vulnerabilities.
+
+### Security Considerations
+
+ReconFlow implements document upload validation, scoped read-only agent tools, bounded agent execution, structured evidence validation, transactional persistence and human approval requirements.
+
+The project remains a portfolio MVP and is not intended for unattended production financial processing.
+
+The latest dependency audit identified an unresolved Pillow 13.0.0 vulnerability (CVE-2026-137940). No fixed version was reported at the time of auditing. Hosted CI verification remains pending.

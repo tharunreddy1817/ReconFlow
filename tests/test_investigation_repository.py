@@ -57,6 +57,13 @@ from app.schemas.investigation_persistence import (
 
 from app.schemas.reconciliation import ReviewStatus
 
+from unittest.mock import Mock
+
+from app.database import investigation_repository
+
+from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 @pytest.fixture
 def conn(
@@ -723,6 +730,276 @@ def test_review_does_not_change_reconciliation(
 
 
 def test_database_integrity(conn, persisted):
+
+    assert conn.execute(
+        "PRAGMA foreign_key_check"
+    ).fetchall() == []
+
+    assert conn.execute(
+        "PRAGMA integrity_check"
+    ).fetchone()[0] == "ok"
+
+@pytest.mark.parametrize(
+    "latest_exists",
+    [True, False],
+)
+def test_insert_stale_investigation(
+    conn,
+    record,
+    snapshot,
+    monkeypatch,
+    latest_exists,
+):
+
+    latest = (
+        snapshot.model_copy(
+            update={"result_id": "different-result"}
+        )
+        if latest_exists
+        else None
+    )
+
+    monkeypatch.setattr(
+        investigation_repository,
+        "get_latest_reconciliation_result",
+        Mock(return_value=latest),
+    )
+
+    with pytest.raises(
+        StaleInvestigationError,
+        match="result is no longer current",
+    ):
+
+        with conn:
+
+            conn.execute("BEGIN IMMEDIATE")
+
+            insert_investigation(conn, record)
+
+    assert conn.execute("""
+        SELECT COUNT(*)
+        FROM investigations
+    """).fetchone()[0] == 0
+
+def test_insert_inconsistent_report(
+    conn,
+    record,
+    monkeypatch,
+):
+
+    validator = Mock()
+
+    validator.validate.return_value = None
+
+    monkeypatch.setattr(
+        investigation_repository,
+        "InvestigationReportValidator",
+        Mock(return_value=validator),
+    )
+
+    with pytest.raises(
+        InvestigationRepositoryError,
+        match="Stored report does not match",
+    ):
+
+        with conn:
+
+            conn.execute("BEGIN IMMEDIATE")
+
+            insert_investigation(conn, record)
+
+    validator.validate.assert_called_once()
+
+    assert conn.execute("""
+        SELECT COUNT(*)
+        FROM investigations
+    """).fetchone()[0] == 0
+
+def test_approval_rejects_changed_evidence(
+    conn,
+    persisted,
+    monkeypatch,
+):
+
+    validator = Mock()
+
+    validator.validate.return_value = None
+
+    monkeypatch.setattr(
+        investigation_repository,
+        "InvestigationReportValidator",
+        Mock(return_value=validator),
+    )
+
+    request = InvestigationReviewRequest(
+        reviewer_id="reviewer-001",
+        decision=ReviewStatus.APPROVED,
+        comment="Reviewed evidence",
+    )
+
+    with pytest.raises(
+        StaleInvestigationError,
+        match="Investigation evidence has changed",
+    ):
+
+        with conn:
+
+            conn.execute("BEGIN IMMEDIATE")
+
+            review_investigation(
+                conn,
+                persisted.investigation_id,
+                request,
+            )
+
+    current = get_investigation(
+        conn,
+        persisted.investigation_id,
+    )
+
+    assert current is not None
+    assert current.review_status == ReviewStatus.PENDING
+
+    assert conn.execute("""
+        SELECT COUNT(*)
+        FROM investigation_reviews
+    """).fetchone()[0] == 0
+
+def test_review_update_zero_rows(
+    conn,
+    persisted,
+):
+
+    conn.execute("""
+        CREATE TEMP TRIGGER ignore_review_update
+        BEFORE UPDATE ON investigations
+        BEGIN
+            SELECT RAISE(IGNORE);
+        END;
+    """)
+
+    request = InvestigationReviewRequest(
+        reviewer_id="reviewer-001",
+        decision=ReviewStatus.APPROVED,
+        comment="Reviewed evidence",
+    )
+
+    with pytest.raises(
+        InvestigationReviewConflictError,
+        match="Investigation review conflict",
+    ):
+
+        with conn:
+
+            conn.execute("BEGIN IMMEDIATE")
+
+            review_investigation(
+                conn,
+                persisted.investigation_id,
+                request,
+            )
+
+    current = get_investigation(
+        conn,
+        persisted.investigation_id,
+    )
+
+    assert current is not None
+    assert current.review_status == ReviewStatus.PENDING
+
+    assert conn.execute("""
+        SELECT COUNT(*)
+        FROM investigation_reviews
+    """).fetchone()[0] == 0
+
+def test_concurrent_investigation_reviews(
+    conn,
+    persisted,
+):
+
+    db_path = conn.execute(
+        "PRAGMA database_list"
+    ).fetchone()[2]
+
+    investigation_id = persisted.investigation_id
+
+    barrier = Barrier(2)
+
+    def submit_review(reviewer_id, decision):
+
+        request = InvestigationReviewRequest(
+            reviewer_id=reviewer_id,
+            decision=decision,
+            comment="Concurrent review test",
+        )
+
+        with closing(get_connection(db_path)) as worker:
+
+            barrier.wait(timeout=10)
+
+            try:
+
+                with worker:
+
+                    worker.execute("BEGIN IMMEDIATE")
+
+                    review_investigation(
+                        worker,
+                        investigation_id,
+                        request,
+                    )
+
+                return "SUCCESS", decision
+
+            except InvestigationReviewConflictError:
+
+                return "CONFLICT", decision
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+
+        first = executor.submit(
+            submit_review,
+            "reviewer-001",
+            ReviewStatus.APPROVED,
+        )
+
+        second = executor.submit(
+            submit_review,
+            "reviewer-002",
+            ReviewStatus.REJECTED,
+        )
+
+        outcomes = [
+            first.result(timeout=15),
+            second.result(timeout=15),
+        ]
+
+    assert sorted(
+        status for status, _ in outcomes
+    ) == ["CONFLICT", "SUCCESS"]
+
+    winning_decision = next(
+        decision
+        for status, decision in outcomes
+        if status == "SUCCESS"
+    )
+
+    current = get_investigation(
+        conn,
+        investigation_id,
+    )
+
+    assert current is not None
+    assert current.review_status == winning_decision
+
+    reviews = get_investigation_reviews(
+        conn,
+        investigation_id,
+    )
+
+    assert len(reviews) == 1
+
+    assert reviews[0].decision == winning_decision
 
     assert conn.execute(
         "PRAGMA foreign_key_check"

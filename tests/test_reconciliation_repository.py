@@ -37,6 +37,13 @@ from app.schemas.reconciliation_persistence import (
 
 from app.services import ReconciliationService
 
+from datetime import timedelta
+from app.database.reconciliation_repository import (
+    list_invoice_summaries,
+)
+
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 @pytest.fixture
 def db_path(tmp_path):
@@ -49,11 +56,13 @@ def db_path(tmp_path):
 
 
 @pytest.fixture
-def populated_db_path(tmp_path):
+def populated_db_path(tmp_path, agent_seed_db):
 
     path = tmp_path / "populated.db"
 
-    with closing(get_connection()) as source:
+    with closing(
+        get_connection(agent_seed_db)
+    ) as source:
 
         with closing(sqlite3.connect(path)) as target:
 
@@ -75,7 +84,6 @@ def populated_db_path(tmp_path):
                 )
 
     return path
-
 
 @pytest.fixture
 def service(populated_db_path):
@@ -882,3 +890,444 @@ def test_single_execution_persistence_failure(
     assert service.get_latest_result(
         invoice_id
     ) is None
+
+def test_terminal_run_cannot_be_inserted(
+    populated_db_path,
+    run,
+):
+
+    completed = complete_run(run)
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with pytest.raises(
+            ValueError,
+            match="New reconciliation runs must have RUNNING status",
+        ):
+
+            with conn:
+                insert_reconciliation_run(
+                    conn,
+                    completed,
+                )
+
+        assert get_reconciliation_run(
+            conn,
+            run.run_id,
+        ) is None
+
+def test_running_run_cannot_be_finalized(
+    populated_db_path,
+    run,
+):
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with conn:
+            insert_reconciliation_run(conn, run)
+
+        with pytest.raises(
+            ValueError,
+            match="Run update requires a terminal status",
+        ):
+
+            with conn:
+                update_reconciliation_run(conn, run)
+
+        assert get_reconciliation_run(
+            conn,
+            run.run_id,
+        ) == run
+
+def test_finalize_nonexistent_run(
+    populated_db_path,
+    run,
+):
+
+    completed = complete_run(run)
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with pytest.raises(
+            ValueError,
+            match="Reconciliation run not found",
+        ):
+
+            with conn:
+                update_reconciliation_run(
+                    conn,
+                    completed,
+                )
+
+def test_run_invoice_count_is_immutable(
+    populated_db_path,
+    run,
+):
+
+    original = ReconciliationRun.model_validate({
+        **run.model_dump(),
+        "run_type": ReconciliationRunType.BATCH,
+    })
+
+    modified = ReconciliationRun.model_validate({
+        **complete_run(original).model_dump(),
+        "total_invoices": 2,
+        "successful_invoices": 2,
+    })
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with conn:
+            insert_reconciliation_run(conn, original)
+
+        with pytest.raises(
+            ValueError,
+            match="Run invoice count cannot be modified",
+        ):
+
+            with conn:
+                update_reconciliation_run(
+                    conn,
+                    modified,
+                )
+
+        assert get_reconciliation_run(
+            conn,
+            original.run_id,
+        ) == original
+
+def test_run_metadata_is_immutable(
+    populated_db_path,
+    run,
+):
+
+    modified = ReconciliationRun.model_validate({
+        **complete_run(run).model_dump(),
+        "started_at": run.started_at - timedelta(seconds=1),
+    })
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with conn:
+            insert_reconciliation_run(conn, run)
+
+        with pytest.raises(
+            ValueError,
+            match="Original run metadata cannot be modified",
+        ):
+
+            with conn:
+                update_reconciliation_run(
+                    conn,
+                    modified,
+                )
+
+        assert get_reconciliation_run(
+            conn,
+            run.run_id,
+        ) == run
+
+def test_result_requires_existing_run(
+    populated_db_path,
+    stored,
+):
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with pytest.raises(
+            ValueError,
+            match="Run not found",
+        ):
+
+            with conn:
+
+                conn.execute("BEGIN IMMEDIATE")
+
+                insert_reconciliation_result(
+                    conn,
+                    stored,
+                )
+
+        assert conn.execute("""
+            SELECT COUNT(*)
+            FROM reconciliation_results
+        """).fetchone()[0] == 0
+
+def test_result_requires_existing_invoice(
+    populated_db_path,
+    run,
+    stored,
+):
+
+    modified = stored.model_copy(
+        deep=True,
+        update={
+            "result": stored.result.model_copy(
+                update={
+                    "invoice_id": "INV-NONEXISTENT",
+                }
+            ),
+        },
+    )
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with conn:
+            insert_reconciliation_run(conn, run)
+
+        with pytest.raises(
+            ValueError,
+            match="Invoice not found",
+        ):
+
+            with conn:
+
+                conn.execute("BEGIN IMMEDIATE")
+
+                insert_reconciliation_result(
+                    conn,
+                    modified,
+                )
+
+        assert conn.execute("""
+            SELECT COUNT(*)
+            FROM reconciliation_results
+        """).fetchone()[0] == 0
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("po_id", "PO-INCORRECT"),
+        ("supplier_id", "SUP-INCORRECT"),
+    ],
+)
+def test_result_identifiers_must_match_invoice(
+    populated_db_path,
+    run,
+    stored,
+    field,
+    value,
+):
+
+    modified = stored.model_copy(
+        deep=True,
+        update={
+            "result": stored.result.model_copy(
+                update={field: value}
+            ),
+        },
+    )
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with conn:
+            insert_reconciliation_run(conn, run)
+
+        with pytest.raises(
+            ValueError,
+            match="Result identifiers do not match",
+        ):
+
+            with conn:
+
+                conn.execute("BEGIN IMMEDIATE")
+
+                insert_reconciliation_result(
+                    conn,
+                    modified,
+                )
+
+        for table in [
+            "reconciliation_results",
+            "reconciliation_matched_items",
+            "reconciliation_exceptions",
+        ]:
+
+            assert conn.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0] == 0
+
+@pytest.mark.parametrize(
+    "limit,offset,error",
+    [
+        (0, 0, "limit must be between"),
+        (501, 0, "limit must be between"),
+        (50, -1, "offset cannot be negative"),
+    ],
+)
+def test_invalid_dashboard_pagination(
+    db_path,
+    limit,
+    offset,
+    error,
+):
+
+    with closing(get_connection(db_path)) as conn:
+
+        with pytest.raises(
+            ValueError,
+            match=error,
+        ):
+
+            list_invoice_summaries(
+                conn,
+                limit=limit,
+                offset=offset,
+            )
+
+def test_run_finalization_zero_rows(
+    populated_db_path,
+    run,
+    stored,
+):
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        with conn:
+
+            insert_reconciliation_run(conn, run)
+
+            conn.execute("BEGIN IMMEDIATE") if not conn.in_transaction else None
+
+            insert_reconciliation_result(
+                conn,
+                stored,
+            )
+
+        conn.execute("""
+            CREATE TEMP TRIGGER ignore_run_update
+            BEFORE UPDATE ON reconciliation_runs
+            BEGIN
+                SELECT RAISE(IGNORE);
+            END;
+        """)
+
+        with pytest.raises(
+            RuntimeError,
+            match="Reconciliation run update failed",
+        ):
+
+            with conn:
+
+                update_reconciliation_run(
+                    conn,
+                    complete_run(run),
+                )
+
+        assert get_reconciliation_run(
+            conn,
+            run.run_id,
+        ) == run
+
+        assert get_reconciliation_result(
+            conn,
+            stored.result_id,
+        ) is not None
+
+def test_concurrent_reconciliation_executions(
+    populated_db_path,
+    invoice_id,
+):
+
+    barrier = Barrier(2)
+
+    def execute_reconciliation():
+
+        service = ReconciliationService(
+            db_path=populated_db_path,
+        )
+
+        barrier.wait(timeout=10)
+
+        return service.reconcile_and_persist(
+            invoice_id
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+
+        futures = [
+            executor.submit(execute_reconciliation)
+            for _ in range(2)
+        ]
+
+        results = [
+            future.result(timeout=30)
+            for future in futures
+        ]
+
+    assert results[0].result_id != results[1].result_id
+
+    assert results[0].run_id != results[1].run_id
+
+    first = results[0].result.model_dump()
+    second = results[1].result.model_dump()
+
+    for field in first:
+        if first[field] != second[field]:
+            print(f"Different field: {field}")
+            print(f"First: {first[field]}")
+            print(f"Second: {second[field]}")
+
+    with closing(
+        get_connection(populated_db_path)
+    ) as conn:
+
+        for stored in results:
+
+            run = get_reconciliation_run(
+                conn,
+                stored.run_id,
+            )
+
+            assert run is not None
+
+            assert run.status == (
+                ReconciliationRunStatus.COMPLETED
+            )
+
+            assert run.total_invoices == 1
+
+            assert run.successful_invoices == 1
+
+            assert run.failed_invoices == 0
+
+            assert get_reconciliation_result(
+                conn,
+                stored.result_id,
+            ) is not None
+
+        assert conn.execute("""
+            SELECT COUNT(*)
+            FROM reconciliation_runs
+        """).fetchone()[0] == 2
+
+        assert conn.execute("""
+            SELECT COUNT(*)
+            FROM reconciliation_results
+        """).fetchone()[0] == 2
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"

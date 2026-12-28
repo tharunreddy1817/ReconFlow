@@ -15,6 +15,12 @@ from app.database.repository import (
     insert_invoice
 )
 
+from app.database.connection import (
+    DB_PATH,
+    get_connection,
+    initialize_database,
+)
+
 from app.schemas.supplier import Supplier
 from app.schemas.product import Product
 from app.schemas.purchase_order import PurchaseOrder
@@ -36,8 +42,9 @@ def load_json(filename, model):
         for record in records
     ]
 
-def import_data():
-    initialize_database()
+def import_data(db_path: str | Path = DB_PATH):
+    db_path = Path(db_path)
+    initialize_database(db_path)
 
     suppliers = load_json("suppliers.json", Supplier)
     products = load_json("products.json", Product)
@@ -52,7 +59,7 @@ def import_data():
 
     invoices = load_json("invoices.json", Invoice)
 
-    with closing(get_connection()) as conn:
+    with closing(get_connection(Path(db_path))) as conn:
 
         with conn:
             for supplier in suppliers:
@@ -77,7 +84,7 @@ def import_data():
     print(f"Goods Receipts: {len(goods_receipts)}")
     print(f"Invoices: {len(invoices)}")
 
-def print_database_stats():
+def print_database_stats(db_path: str | Path = DB_PATH):
     tables = [
         "suppliers",
         "products",
@@ -92,7 +99,7 @@ def print_database_stats():
     print("\nDatabase Statistics")
     print("-" * 40)
 
-    with closing(get_connection()) as conn:
+    with closing(get_connection(Path(db_path))) as conn:
         for table in tables:
             count = conn.execute(
                 f"SELECT COUNT(*) FROM {table}"

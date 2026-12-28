@@ -514,3 +514,43 @@ def test_policy_cannot_be_mutated():
     second = get_reconciliation_policy()
 
     assert len(second["policy"]["rules"]) == 5
+
+def test_read_only_connection_closed_after_failure(
+    tool_db,
+):
+
+    observed_connections = []
+
+    with pytest.raises(
+        RuntimeError,
+        match="Simulated tool failure",
+    ):
+
+        with read_only_connection(tool_db) as conn:
+
+            observed_connections.append(conn)
+
+            assert conn.execute(
+                "PRAGMA query_only"
+            ).fetchone()[0] == 1
+
+            raise RuntimeError(
+                "Simulated tool failure"
+            )
+
+    assert len(observed_connections) == 1
+
+    with pytest.raises(
+        sqlite3.ProgrammingError,
+        match="closed database",
+    ):
+
+        observed_connections[0].execute(
+            "SELECT 1"
+        )
+
+    with read_only_connection(tool_db) as conn:
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"

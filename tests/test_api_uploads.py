@@ -9,6 +9,12 @@ from app.api.utils.uploads import (
     temporary_upload,
 )
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from fastapi import UploadFile
+
+from app.api.utils import uploads
 
 def make_upload(
     filename: str,
@@ -141,3 +147,97 @@ def test_cleanup_after_processing_failure():
     assert not path.exists()
     assert not path.parent.exists()
     assert upload.file.closed
+
+def test_cleanup_after_upload_read_failure(
+    tmp_path,
+    monkeypatch,
+):
+
+    class FailingStream(BytesIO):
+
+        def __init__(self):
+
+            super().__init__(b"%PDF-test")
+
+            self.read_calls = 0
+
+        def read(self, size=-1):
+
+            self.read_calls += 1
+
+            if self.read_calls > 1:
+
+                raise OSError(
+                    "Simulated upload read failure"
+                )
+
+            return super().read(size)
+
+    directories = []
+
+    def tracked_directory(*args, **kwargs):
+
+        directory = TemporaryDirectory(
+            *args,
+            dir=tmp_path,
+            **kwargs,
+        )
+
+        directories.append(
+            Path(directory.name)
+        )
+
+        return directory
+
+    monkeypatch.setattr(
+        uploads,
+        "TemporaryDirectory",
+        tracked_directory,
+    )
+
+    stream = FailingStream()
+
+    upload = UploadFile(
+        file=stream,
+        filename="invoice.pdf",
+    )
+
+    with pytest.raises(
+        OSError,
+        match="Simulated upload read failure",
+    ):
+
+        with uploads.temporary_upload(upload):
+
+            pytest.fail(
+                "Invalid upload reached processing"
+            )
+
+    assert stream.closed
+
+    assert len(directories) == 1
+
+    assert not directories[0].exists()
+
+    assert list(tmp_path.iterdir()) == []
+
+def test_stream_closed_after_filename_rejection():
+
+    stream = BytesIO(b"%PDF-test")
+
+    upload = UploadFile(
+        file=stream,
+        filename="../invoice.pdf",
+    )
+
+    with pytest.raises(HTTPException) as exc:
+
+        with uploads.temporary_upload(upload):
+
+            pytest.fail(
+                "Unsafe filename reached processing"
+            )
+
+    assert exc.value.status_code == 400
+
+    assert stream.closed

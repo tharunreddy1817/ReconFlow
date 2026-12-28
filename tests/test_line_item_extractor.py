@@ -6,7 +6,12 @@ from app.information_extraction.classifier import (
 
 from app.information_extraction.line_item_extractor import (
     extract_line_items,
-    parse_line_item
+    extract_table_rows,
+    parse_line_item,
+    is_description_continuation,
+    extract_native_line_items,
+    extract_ocr_cells,
+    extract_ocr_line_items,
 )
 
 
@@ -387,4 +392,243 @@ EA
         extract_line_items(
             text,
             DocumentType.INVOICE
+        )
+
+def test_native_table_without_rows():
+
+    text = """
+Product ID Description Qty UOM Unit Price Amount
+
+Total Amount: 0.00
+"""
+
+    with pytest.raises(ValueError, match="No line-item rows found"):
+        extract_table_rows(text, DocumentType.INVOICE)
+
+@pytest.mark.parametrize(
+    "row,previous_row,expected",
+    [
+        ("", "Product description", False),
+        ("   ", "Product description", False),
+        ("Additional description", "Product description", False),
+        ("  Additional description", "Product description", True),
+        ("  PRD-002", "Product description", False),
+        ("  Additional 123", "Product description", False),
+        ("  Additional description", "  Previous description", False),
+    ],
+)
+def test_description_continuation_boundaries(
+    row,
+    previous_row,
+    expected,
+):
+
+    assert is_description_continuation(
+        row,
+        previous_row,
+    ) is expected
+
+def test_native_invalid_first_row():
+
+    text = """
+Product ID Description Qty UOM Unit Price Amount
+Invalid product row
+PRD-001 Test Product 5 EA 10.00 50.00
+Total Amount: 50.00
+"""
+
+    with pytest.raises(ValueError, match="Line item 1:"):
+        extract_native_line_items(
+            text,
+            DocumentType.INVOICE,
+        )
+
+@pytest.mark.parametrize(
+    "row,expected_price,expected_total",
+    [
+        (
+            "PRD-001 Test Product 1 EA 0.00 0.00",
+            0,
+            0,
+        ),
+        (
+            "PRD-001 Test Product 1 EA 0.01 0.01",
+            1,
+            1,
+        ),
+        (
+            "PRD-001 Test Product 2 EA 1,250.50 2,501.00",
+            125050,
+            250100,
+        ),
+    ],
+)
+def test_line_item_financial_boundaries(
+    row,
+    expected_price,
+    expected_total,
+):
+
+    item = parse_line_item(
+        row,
+        DocumentType.INVOICE,
+    )
+
+    assert item["unit_price_cents"] == expected_price
+    assert item["line_total_cents"] == expected_total
+
+def make_reliability_ocr_table(cells, document_type):
+
+    if document_type == DocumentType.GOODS_RECEIPT:
+
+        headers = [
+            "Product ID",
+            "Description",
+            "Quantity Received",
+            "UOM",
+        ]
+
+    else:
+
+        headers = [
+            "Product ID",
+            "Description",
+            "Qty",
+            "UOM",
+            "Unit Price",
+            "Amount",
+        ]
+
+    return "\n".join(
+        ["Document information"]
+        + headers
+        + cells
+        + ["Total Amount: 50.00"]
+    )
+
+def test_ocr_cells_ignore_document_metadata():
+
+    cells = [
+        "PRD-001",
+        "Test Product",
+        "5",
+        "EA",
+        "10.00",
+        "50.00",
+    ]
+
+    text = make_reliability_ocr_table(
+        cells,
+        DocumentType.INVOICE,
+    )
+
+    result = extract_ocr_cells(
+        text,
+        DocumentType.INVOICE,
+    )
+
+    assert result == cells
+
+@pytest.mark.parametrize(
+    "cells,error_message",
+    [
+        (
+            ["PRD-001", "5", "EA", "10.00", "50.00"],
+            "Missing OCR product description",
+        ),
+        (
+            ["PRD-001", "Test Product", "5", "EA"],
+            "Incomplete OCR line item",
+        ),
+        (
+            ["PRD-001", "Test Product"],
+            "Incomplete OCR line item",
+        ),
+        (
+            ["PRD-001", "Test Product", "PRD-002"],
+            "Unexpected product ID in description",
+        ),
+        (
+            ["PRD-001", "Test Product", "5", "EA", "invalid", "50.00"],
+            "OCR item 1",
+        ),
+    ],
+)
+def test_malformed_ocr_line_items(
+    cells,
+    error_message,
+):
+
+    text = make_reliability_ocr_table(
+        cells,
+        DocumentType.INVOICE,
+    )
+
+    with pytest.raises(ValueError, match=error_message):
+
+        extract_ocr_line_items(
+            text,
+            DocumentType.INVOICE,
+        )
+
+def test_ocr_purchase_order_requires_product_id():
+
+    text = make_reliability_ocr_table(
+        ["Test Product", "5", "EA", "10.00", "50.00"],
+        DocumentType.PURCHASE_ORDER,
+    )
+
+    with pytest.raises(ValueError, match="Missing OCR product ID"):
+
+        extract_ocr_line_items(
+            text,
+            DocumentType.PURCHASE_ORDER,
+        )
+
+def test_ocr_receipt_without_product_id():
+
+    text = make_reliability_ocr_table(
+        ["Test Product", "5", "EA"],
+        DocumentType.GOODS_RECEIPT,
+    )
+
+    items = extract_ocr_line_items(
+        text,
+        DocumentType.GOODS_RECEIPT,
+    )
+
+    assert len(items) == 1
+
+    assert items[0]["product_id"] is None
+    assert items[0]["description"] == "Test Product"
+    assert items[0]["quantity_received"] == 5
+    assert items[0]["unit_of_measure"] == "EA"
+
+    assert "unit_price_cents" not in items[0]
+    assert "line_total_cents" not in items[0]
+
+def test_ocr_partial_table_rejected():
+
+    cells = [
+        "PRD-001",
+        "First Product",
+        "5",
+        "EA",
+        "10.00",
+        "50.00",
+        "PRD-002",
+        "Second Product",
+        "3",
+    ]
+
+    text = make_reliability_ocr_table(
+        cells,
+        DocumentType.INVOICE,
+    )
+
+    with pytest.raises(ValueError, match="Incomplete OCR line item"):
+
+        extract_ocr_line_items(
+            text,
+            DocumentType.INVOICE,
         )
