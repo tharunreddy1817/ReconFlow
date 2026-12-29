@@ -1384,3 +1384,77 @@ ReconFlow implements document upload validation, scoped read-only agent tools, b
 The project remains a portfolio MVP and is not intended for unattended production financial processing.
 
 The latest dependency audit identified an unresolved Pillow 13.0.0 vulnerability (CVE-2026-137940). No fixed version was reported at the time of auditing. Hosted CI verification remains pending.
+
+## Experimental Evaluation
+
+ReconFlow was evaluated using synthetic purchase orders, goods
+receipts and supplier invoices.
+
+### Document Extraction
+
+| Document quality | Normalized accuracy | Numeric accuracy |
+|---|---:|---:|
+| Native | 100% | 100% |
+| High-quality scan | 93.33% | 100% |
+| Medium-quality scan | 36.67% | 37.29% |
+| Low-quality scan | 10% | 12.29% |
+
+The full native-document evaluation included 900 PDFs.
+Scan-quality comparisons used 30 paired source documents.
+
+![Extraction accuracy](docs/figures/day14/extraction_accuracy.png)
+
+### Intelligent Product Matching
+
+| Approach | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Exact | 100% | 31.25% | 47.62% |
+| Fuzzy | 100% | 78.33% | 87.85% |
+| Semantic | 99.52% | 85.83% | 92.17% |
+| Hybrid | 100% | 78.75% | 88.11% |
+
+Fuzzy matching remains the default production strategy due to
+its favorable balance of accuracy, latency and observed safety.
+
+### Three-Way Reconciliation
+
+- Achieved 100% scenario accuracy across 300 original synthetic
+  reconciliation scenarios involving 330 invoices.
+- Hybrid matching improved varied-description mapping accuracy
+  from 82.94% to 90.03% compared with fuzzy matching.
+- No unsafe product acceptances or false clearances were
+  observed in the reconciliation experiments.
+
+![Reconciliation challenge](docs/figures/day14/reconciliation_challenge.png)
+
+### AI Investigation Benchmark
+
+| Approach | Completion rate | Weighted quality | Completion-adjusted quality |
+|---|---:|---:|---:|
+| Deterministic | 100% | 100% | 100% |
+| Fixed-context LLM | 88.89% | 96.02% | 85.35% |
+| Tool-calling agent | 77.78% | 96.23% | 74.85% |
+
+The evaluation compared investigation quality, evidence grounding,
+policy compliance, latency and estimated API costs.
+
+Qualitative scores were obtained using AI-assisted rubric assessment,
+not independent human evaluation.
+
+![Agent quality](docs/figures/day14/agent_quality.png)
+
+### Testing and Reliability
+
+- **2,301 automated tests passed**
+- **97.18% application coverage, including branch coverage**
+- Verified database integrity and benchmark artifact integrity.
+- Unit, integration, security, API and end-to-end testing.
+
+### Detailed Evaluation
+
+- [Experimental findings and limitations](docs/day14_evaluation_findings.md)
+- [Benchmark comparison tables](docs/day14_benchmark_tables.md)
+- [Agent evaluation rubric](docs/agent_evaluation_rubric.md)
+
+These results describe performance on synthetic evaluation datasets,
+not validated real-world production performance.

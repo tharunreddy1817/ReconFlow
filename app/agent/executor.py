@@ -153,12 +153,10 @@ class AgentExecutor:
     ) -> dict[str, Any]:
 
         payload = {
+            "call_id": result.call_id,
             "tool_name": result.tool_name,
-
             "status": result.status.value,
-
             "data": result.data,
-
             "error_message": result.error_message,
         }
 

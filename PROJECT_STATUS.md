@@ -2498,3 +2498,50 @@ All reconciliation evaluation metrics remained unchanged from the baseline. Prod
 ### Next Milestone
 
 Day 14 — Formal AI investigation evaluation, evidence-grounding assessment, resolution recommendation evaluation and agent performance analysis.
+
+## Day 14 — Experimental Evaluation and Benchmarking
+
+**Status: Completed**
+
+### Implemented
+
+- Document extraction robustness and numeric accuracy evaluation.
+- Calibrated matching comparisons and safety metrics.
+- Controlled reconciliation ablation experiments.
+- Product description variation challenge dataset.
+- Deterministic, fixed-context LLM and tool-calling agent benchmarks.
+- Budget-constrained LLM evaluation and AI-assisted qualitative scoring.
+- Consolidated benchmark artifacts, visualizations and experimental findings.
+
+### Evaluation Results
+
+- Native extraction: 100% normalized and numeric field accuracy
+  across 900 synthetic documents.
+- Calibrated fuzzy matching: 100% precision, 78.33% recall
+  and zero observed unsafe acceptances across 360 test cases.
+- Original reconciliation dataset: 100% scenario accuracy
+  across 300 scenarios.
+- Varied-description mapping: 82.94% fuzzy and 90.03% hybrid.
+- Agent completion: 100% deterministic, 88.89% fixed-context
+  and 77.78% tool-calling.
+- Unified benchmark: 149 comparison metrics.
+- Six evaluation figures generated.
+
+### Verification
+
+- Full regression suite: 2,301 tests passed.
+- Application coverage: 97.18%, including branch coverage.
+- Database and production matching configuration preserved.
+- Benchmark source and artifact integrity verified.
+- No known dependency conflicts.
+
+### Documentation
+
+- [Evaluation findings](docs/day14_evaluation_findings.md)
+- [Benchmark tables](docs/day14_benchmark_tables.md)
+- [Agent evaluation rubric](docs/agent_evaluation_rubric.md)
+
+Raw evaluation artifacts remain local and excluded from Git.
+
+Results are based on synthetic datasets, and agent qualitative
+assessments are AI-assisted rather than independently human-scored.

@@ -74,6 +74,34 @@ FINANCIAL AND RESOLUTION REQUIREMENTS:
 8. If sufficient evidence cannot be retrieved,
    describe the limitations rather than fabricate
    a completed investigation.
+
+EVIDENCE IDENTIFIER RULES:
+
+- EvidenceReference.call_id must contain the exact
+  call_id supplied in the evidence response.
+
+- Never use a reconciliation result_id, run_id,
+  invoice_id, purchase order ID, or document ID
+  as an evidence call_id.
+
+- These identifiers serve different purposes and
+  are not interchangeable.
+
+- For fixed-context evidence, use the supplied
+  evidence_id as EvidenceReference.call_id.
+
+FINANCIAL INTERPRETATION RULES:
+
+- Distinguish financial_difference_cents from
+  disputed_amount_cents.
+
+- A missing financial_difference_cents does not
+  imply that disputed_amount_cents is unknown.
+
+- Use persisted disputed amounts when available.
+
+- Never independently recalculate or replace
+  authoritative financial values.
 """.strip()
 
 
