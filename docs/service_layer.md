@@ -4,7 +4,7 @@
 
 The application service layer provides a unified interface between document processing, information extraction, database persistence, product matching and reconciliation.
 
-Introduced on Day 8, the service layer separates business workflows from their entry points, allowing command-line interfaces, future REST API endpoints and investigation agents to reuse the same application logic.
+Introduced on Day 8, the service layer separates business workflows from their entry points, allowing command-line interfaces, REST API endpoints and investigation agents to reuse the same application logic.
 
 ### Design objectives
 
@@ -14,31 +14,35 @@ Introduced on Day 8, the service layer separates business workflows from their e
 - Preserve legitimate duplicate business invoices.
 - Maintain reconciliation history and ingestion audit records.
 - Support recoverable document ingestion failures.
-- Provide reusable interfaces for future application components.
+- Provide reusable interfaces for application components.
 
 ## 2. Architecture
 
-```text
-Future REST API / CLI / Investigation Agent
-                    |
-            Application Services
-             /                \
-    IngestionService    ReconciliationService
-           |                     |
-    Document Processing     Reconciliation Engine
-           |                     |
-    Information Extraction   Product Matching
-           |                     |
-           +----------+----------+
-                      |
-              Database Repositories
-                      |
-                    SQLite
-```
+```mermaid
+flowchart TD
+    A[Streamlit Dashboard] --> B[FastAPI]
+    B --> C[Application Services]
+    D[CLI and Python Callers] --> C
+    C --> E[IngestionService]
+    C --> F[ReconciliationService]
+    C --> G[InvestigationService]
+    E --> H[Document Processing and Extraction]
+    F --> I[Matching and Reconciliation Engine]
+    G --> J[Bounded Investigation Agent]
+    E --> K[Database Repositories]
+    F --> K
+    G --> K
+    K --> L[(SQLite)]```
 
-The service layer orchestrates existing components rather than duplicating extraction, matching or financial reconciliation logic.
+The service layer coordinates workflows without duplicating
+extraction, matching or financial reconciliation logic.
 
-## 3. Module organization
+The dashboard communicates through the REST API rather than
+accessing SQLite directly.
+
+See [System Architecture](architecture.md) for the complete design.
+
+## 3. Original Day 8 Module Organization
 
 ```text
 app/
@@ -162,7 +166,7 @@ The reconciliation service provides reusable interfaces for executing the determ
 | `reconcile(invoice_id)` | Execute read-only single-invoice reconciliation |
 | `reconcile_all()` | Execute read-only batch reconciliation |
 | `reconcile_and_persist(invoice_id)` | Execute and persist single-invoice reconciliation |
-| `reconcile_all_and_persist()` | Execute and persist batch reconciliation |
+| `reconcile_all_and_persist(invoice_ids=None)` | Execute and persist batch reconciliation |
 | `get_run(run_id)` | Retrieve reconciliation run metadata |
 | `get_result(result_id)` | Retrieve a stored reconciliation result |
 | `get_latest_result(invoice_id)` | Retrieve the latest finalized result |
@@ -220,8 +224,9 @@ Current production settings:
 | Fuzzy match threshold | 0.75 |
 | Fuzzy review threshold | 0.65 |
 | Top-k candidates | 5 |
+| Ambiguity margin | 0.05 |
 
-Semantic and hybrid matching remain available for experimentation and evaluation.
+Exact-only and hybrid matching remain available as configurable runtime alternatives. Standalone semantic matching is supported for evaluation.
 
 Product identification does not establish purchase order authorization. Products that cannot be safely associated with authorized purchase order items must not be automatically accepted.
 
@@ -321,7 +326,7 @@ Invoice uploaded before purchase order
          New result persisted
 ```
 
-## 11. Testing and validation
+## 11. Historical Day 8 Testing and Validation
 
 Day 8 introduced 104 automated tests across six new test modules.
 
@@ -335,7 +340,7 @@ Day 8 introduced 104 automated tests across six new test modules.
 | `test_end_to_end.py` | 21 |
 | **Total new tests** | **104** |
 
-### Final verification results
+### Day 8 verification results
 
 | Metric | Result |
 |---|---:|
@@ -358,27 +363,100 @@ The original synthetic database remains unchanged in its verified business-recor
 
 ## 12. Current limitations
 
-- End-to-end integration coverage currently focuses on native PDFs.
+- Document extraction and integration testing primarily use synthetic documents.
 - Synthetic evaluation results do not establish real-world document processing accuracy.
 - File fingerprinting detects identical bytes, not semantic document equivalence across arbitrary document formats.
 - Canonical comparison does not implement business document version management.
 - Unexpected process termination may leave ingestion records in PROCESSING or reconciliation runs in RUNNING status.
 - Batch reconciliation does not guarantee a single consistent database snapshot across all invoices.
 - Historical reconciliation results are preserved through the current application workflow, but database-level immutability is not enforced.
-- Human approval workflows and review-status update interfaces are not yet implemented.
-- REST API endpoints, authentication and authorization are not yet implemented.
+- Investigation report review is implemented, but does not authorize or execute financial payments.
+- REST API endpoints are implemented, but authentication and role-based authorization are not supported.
 - The basic ingestion method does not provide the full idempotency and audit guarantees of the newer ingestion workflow.
 
-## 13. Future integration
+## 13. Current Application Integration
 
-The service layer provides the foundation for the next development stages:
+The original service layer has been extended with:
 
-- FastAPI document upload endpoints.
-- Reconciliation execution endpoints.
-- Ingestion and reconciliation history endpoints.
-- Exception investigation tools.
-- Evidence-based AI investigation agents.
-- Human review and resolution workflows.
-- Operational dashboards.
+- FastAPI document upload and ingestion history endpoints.
+- Single-invoice and batch reconciliation endpoints.
+- Persistent investigation reports and execution records.
+- Evidence-based AI investigation.
+- Human review and audit records.
+- Streamlit dashboard integration.
 
-Future entry points should reuse application services instead of directly implementing document persistence or financial reconciliation logic.
+Related documentation:
+
+- [REST API](API.md)
+- [Agent Architecture](AGENT_ARCHITECTURE.md)
+- [Investigation Workflow](INVESTIGATION_WORKFLOW.md)
+- [Dashboard Architecture](dashboard_architecture.md)
+- [Day 14 Evaluation Findings](day14_evaluation_findings.md)
+
+Future entry points should reuse application services rather
+than duplicate persistence or financial reconciliation logic.
+
+## 14. Persistence Design Decisions
+
+### Snapshot-Based Ingestion
+
+The source document is copied into a temporary snapshot while
+its SHA-256 fingerprint and file size are calculated.
+
+Extraction operates on the snapshot, ensuring that the
+fingerprint describes the same bytes supplied to extraction.
+
+### Transactional Duplicate Protection
+
+Duplicate-file detection occurs before extraction and is
+repeated before business persistence.
+
+Both checks use SQLite BEGIN IMMEDIATE transactions.
+The second check protects against another ingestion completing
+while the current document is being extracted.
+
+A successful duplicate-file lookup also verifies that the
+associated business entity still exists.
+
+### Idempotency Boundaries
+
+Repeated successful ingestion of equivalent documents does not
+create additional business entities. Each ingestion attempt
+still produces its own audit record.
+
+Reconciliation execution is intentionally not idempotent:
+repeated execution creates new historical runs and results.
+
+### Transaction Boundaries
+
+| Operation | Transaction behavior |
+|---|---|
+| Initial ingestion record | Committed before extraction |
+| Successful ingestion | Business entity and audit finalization committed together |
+| Failed ingestion | Failure recorded after rollback of unsuccessful persistence |
+| Single reconciliation | Result and successful run finalization committed together |
+| Batch reconciliation | Each invoice result committed independently |
+| Batch finalization | Run counts and final status committed separately |
+
+### Connection Management
+
+- SQLite connections enable foreign key enforcement.
+- Services explicitly close their database connections.
+- Transaction context managers commit successful operations
+  and roll back operations that raise exceptions.
+- Database paths can be injected to support isolated testing.
+
+### Recovery Limitations
+
+Atomic transactions protect individual persistence operations,
+but do not guarantee automatic recovery of interrupted workflows.
+
+Unexpected process termination may leave PROCESSING ingestion
+records or RUNNING reconciliation runs.
+
+Batch reconciliation may observe database changes between
+invoices because the entire batch is not executed within a
+single consistent snapshot.
+
+The system does not provide distributed transaction guarantees
+or exactly-once workflow execution.

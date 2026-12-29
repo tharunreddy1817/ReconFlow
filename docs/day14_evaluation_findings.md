@@ -11,7 +11,7 @@ transactions and frozen expected outcomes:
 - Agent investigation: 30 cases across three approaches.
 
 Component metrics are reported separately because they measure
-different capabilities.
+different capabilities. Component-level accuracy should not be interpreted as end-to-end system accuracy.
 
 ## 2. Document Extraction
 
@@ -27,6 +27,8 @@ The table uses the same 30 source documents across quality levels.
 Across the full 900-document native dataset, normalized document
 accuracy and numeric field accuracy were both 100%.
 
+Exact-document accuracy was 96.22% across the full native dataset and 86.67% for high-quality scans. Normalized accuracy allows normalization of representational differences and should not be confused with exact-document accuracy.
+
 Medium-quality scans produced 11 structured extraction failures
 and seven classification failures. Low-quality scans produced
 24 structured extraction failures.
@@ -39,6 +41,8 @@ and high-quality scans, but limited robustness to degraded inputs.
 ![Extraction latency](figures/day14/extraction_latency.png)
 
 ## 3. Product Matching
+
+Threshold calibration used 240 cases. The subsequent test evaluation used 360 cases, comprising 240 matchable and 120 non-matchable cases.
 
 | Matcher | Precision | Recall | F1 | Unsafe acceptances |
 |---|---:|---:|---:|---:|
@@ -62,6 +66,8 @@ All three strategies achieved 100% scenario accuracy on the
 original synthetic dataset.
 
 Performance differed under product description variations.
+
+The mapping accuracy below measures the 381 eligible varied challenge items, rather than all invoice line items.
 
 | Strategy | Mapping accuracy | Scenario accuracy | P95 latency |
 |---|---:|---:|---:|
@@ -98,6 +104,8 @@ Three investigation approaches were evaluated on identical cases.
 | Critical narrative violations | 0 | 1 | 2 |
 | Completed-report P95 | 15.68 ms | 10.68 s | 11.00 s |
 | Estimated API cost | $0 | $0.078344 | $0.114329 |
+
+The two live LLM approaches used gpt-4.1-mini and consumed 380,907 reported tokens in total. Their combined estimated API cost was $0.1926732. These are experimental cost estimates, not verified account billing totals.
 
 All three approaches correctly handled the three missing-evidence
 cases.
@@ -140,6 +148,9 @@ assessment, not independent human evaluation.
 - Agent evaluations contain only 24 unique invoices.
 - The LLM approaches were evaluated once per case.
 - The deterministic baseline uses predefined investigation templates.
+- Matching test results informed strategy selection and therefore do not constitute a fully independent final validation.
+- Reported latency reflects the benchmark environment, not production API response times.
+- API cost estimates depend on model pricing and reported usage.
 - Qualitative scoring is not an independent human evaluation.
 - Observed zero safety violations in specific tests do not
   establish guaranteed safety.

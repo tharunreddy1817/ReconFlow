@@ -125,6 +125,42 @@ Missing or invalid configuration files produce explicit errors rather than silen
 
 Following production configuration integration, all 417 automated tests passed. Financial regression evaluation preserved the expected exception detection results across all 300 synthetic reconciliation scenarios, and the unresolved-mapping audit identified zero unexplained incorrect mappings.
 
+## Runtime Safety and Product Resolution
+
+- Candidate products are derived from the relevant purchase order.
+- Exact matching precedes approximate matching.
+- Successful exact matches and exact-stage safety decisions
+  are not overridden by fuzzy fallback.
+- Ambiguous or insufficiently supported matches require review.
+- Matching failures return a review-required result.
+- Resolution results are cached within the PO resolver using
+  description, product identifier and unit of measure.
+- Matching scores are not calibrated probabilities.
+
+## Day 14 Decision Reassessment
+
+| Challenge metric | Exact | Fuzzy | Hybrid |
+|---|---:|---:|---:|
+| Correct mappings among 381 varied items | 29.92% | 82.94% | 90.03% |
+| Exact scenario accuracy | 45.00% | 81.00% | 88.33% |
+| Reconciliation P95 latency | 5.32 ms | 4.23 ms | 52.04 ms |
+| Observed unsafe mappings | 0 | 0 | 0 |
+
+Hybrid matching improved varied-item mapping accuracy by
+7.09 percentage points compared with fuzzy matching, but
+incurred approximately 12.3 times the P95 reconciliation latency.
+
+Calibrated fuzzy matching remains the default because it offers
+a favorable balance of observed safety, coverage and latency.
+
+This is an engineering trade-off, not evidence that fuzzy
+matching is universally superior. The synthetic evaluations
+do not establish real-world safety guarantees, and the
+held-out results informed strategy selection.
+
+See [Day 14 Evaluation Findings](../day14_evaluation_findings.md)
+for the complete experimental analysis.
+
 ## Reconsideration Criteria
 
 Revisit this decision when:

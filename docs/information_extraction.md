@@ -99,7 +99,7 @@ Evaluation metrics include:
 
 Generated internal line-item identifiers are excluded from accuracy comparisons because they are not present in source documents.
 
-## Native PDF Baseline
+## Historical Native PDF Baseline
 
 | Metric | Result |
 |---|---:|
@@ -116,6 +116,8 @@ Generated internal line-item identifiers are excluded from accuracy comparisons 
 The baseline identified 34 whitespace-only mismatches and two wrapped-description extraction failures.
 
 Subsequent improvements introduced description continuation handling, OCR cell reconstruction and whitespace-normalized evaluation.
+
+For the latest extraction benchmarks, including native PDFs and three scan-quality levels, see [Day 14 Benchmark Tables](day14_benchmark_tables.md).
 
 ## Usage
 
@@ -158,6 +160,23 @@ python -m scripts.evaluate_extraction --directory data/documents/scanned/high --
 - Bounding-box-based table reconstruction.
 - Support for additional supplier document layouts.
 - Confidence-aware extraction and human review.
-- Semantic product matching.
-- Database ingestion integration.
 - Automated exception investigation.
+
+## Integration and Validation Boundaries
+
+The extraction pipeline returns structured transaction objects,
+processing metadata and explicit failure information.
+
+The ingestion service manages persistence, duplicate detection
+and ingestion history. Financial reconciliation is performed
+separately from extraction.
+
+OCR confidence reflects recognition confidence, not verified
+financial correctness. Matching scores are similarity measures,
+not calibrated probabilities of product identity.
+
+Successful extraction does not establish that an invoice is
+financially valid or authorized for payment.
+
+See [Service Layer](service_layer.md) and
+[Business Rules](business_rules.md) for downstream processing.

@@ -27,7 +27,7 @@ The Day 13 dependency audit was performed using pip-audit 2.10.1.
 | Vulnerabilities reported | 1 |
 | Dependencies skipped | 0 |
 
-### Open Finding
+### Open Finding at Day 13 Audit
 
 - Package: Pillow
 - Installed version: 13.0.0
@@ -35,6 +35,8 @@ The Day 13 dependency audit was performed using pip-audit 2.10.1.
 - Alias: GHSA-rr9w-vmjp-9cg9
 - Status: Open
 - Fixed versions reported by auditor: None
+
+These findings reflect the Day 13 audit. Current advisory status and patch availability require revalidation.
 
 The reported vulnerability concerns an integer arithmetic overflow in Pillow's ImageMath functionality that may cause process termination.
 
@@ -59,6 +61,32 @@ ReconFlow does not directly invoke ImageMath in the reviewed application source.
 - Persistent database outages and abrupt process termination may prevent failure audit records from being written.
 - SQLite concurrency tests represent limited local workloads rather than distributed production-scale execution.
 - Automated tests and dependency auditing do not constitute a comprehensive security certification.
+
+## AI Investigation Security Boundaries
+
+Document content, user questions and model-generated tool
+arguments must be treated as untrusted inputs.
+
+Tool allowlisting, scope enforcement, read-only database access
+and structured validation restrict the operations available
+to the investigation agent.
+
+These controls do not guarantee complete resistance to prompt
+injection or eliminate unsupported natural-language claims.
+
+Day 14 live evaluation identified invalid responses, disallowed
+recommendations and unsupported claims. No successful
+unauthorized retrieval or payment execution was observed
+in the evaluated cases.
+
+This limited synthetic evaluation does not establish comprehensive
+security guarantees.
+
+Human review is a workflow control, not an authentication
+mechanism or payment authorization system.
+
+See [Agent Architecture](AGENT_ARCHITECTURE.md) and
+[Day 14 Evaluation Findings](day14_evaluation_findings.md).
 
 ## Continuous Integration
 

@@ -6,7 +6,7 @@ ReconFlow performs three-way invoice reconciliation by comparing purchase orders
 
 The objective is to determine whether a supplier invoice is supported by authorized purchases and actual deliveries, identify discrepancies, and recommend appropriate resolutions for human review.
 
-The reconciliation engine uses deterministic business rules to detect exceptions. An AI agent will investigate detected exceptions and generate evidence-based recommendations.
+The reconciliation engine uses deterministic business rules to detect exceptions. An AI agent can investigate detected exceptions and generate evidence-based recommendations.
 
 ## 2. Three-Way Matching
 
@@ -285,12 +285,15 @@ UNMATCHED_PRODUCT
 
 ### Product Matching Approach
 
-ReconFlow will use the following matching methods:
+ReconFlow implements the following matching methods:
 
 1. Exact product identifier matching.
 2. Exact normalized description matching.
 3. Fuzzy text matching.
 4. Semantic similarity matching.
+5. Hybrid fuzzy and semantic matching.
+
+The default runtime strategy is calibrated fuzzy matching. Standalone semantic matching is evaluated separately.
 
 A missing product ID does not automatically indicate an unmatched product.
 
@@ -388,7 +391,7 @@ Reported totals should be compared against calculated totals.
 
 Arithmetic inconsistencies must be preserved and flagged for review rather than silently corrected.
 
-Arithmetic inconsistency detection is an additional planned validation feature beyond the five primary exception categories.
+Arithmetic inconsistency detection is implemented as a validation check rather than a separate exception category. Validation issues produce REVIEW_REQUIRED status.
 
 ## 14. Reconciliation Workflow
 
@@ -405,14 +408,14 @@ Arithmetic inconsistency detection is an additional planned validation feature b
 11. Validate document arithmetic.
 12. Collect all applicable exceptions.
 13. Generate the reconciliation result.
-14. Investigate exceptions using the AI agent.
+14. Optionally investigate persisted reconciliation results using the AI agent.
 15. Generate evidence-based recommendations.
 16. Present the result for human review.
 17. Record decisions in the audit trail.
 
 ## 15. Reconciliation Output Design
 
-Each reconciliation result should eventually contain:
+Each reconciliation result contains:
 
 - Invoice ID
 - Purchase order ID
@@ -428,7 +431,7 @@ Each reconciliation result should eventually contain:
 - Human review status
 - Reconciliation timestamp
 
-The exact output schema will be finalized during reconciliation engine implementation.
+The output models are defined in `app/schemas/reconciliation.py` and `app/schemas/reconciliation_persistence.py`.
 
 ## 16. MVP Business Policies
 
@@ -449,12 +452,12 @@ The exact output schema will be finalized during reconciliation engine implement
 | Unit conversions | Excluded |
 | Exception detection | Deterministic rules |
 | Exception investigation | AI agent |
-| Financial approval | Human review |
+| Investigation report approval | Human review |
 | Automatic payment | Not supported |
 
 ## 17. AI Agent Responsibilities
 
-The AI investigation agent will:
+The AI investigation agent can:
 
 - Retrieve relevant purchase orders, receipts, and invoices.
 - Investigate detected discrepancies.
@@ -473,7 +476,7 @@ The AI agent must not:
 
 ## 18. Audit and Traceability
 
-ReconFlow should eventually maintain an audit trail containing:
+ReconFlow maintains persistent audit records containing:
 
 - Original document references.
 - Reconciliation results.
@@ -489,17 +492,19 @@ This ensures that reconciliation decisions remain explainable and traceable.
 
 - Business rules defined.
 - Core Pydantic entity schemas implemented.
-- Deterministic reconciliation engine pending.
-- Product matching engine pending.
-- Database integration pending.
-- AI investigation agent pending.
-- Human review dashboard pending.
+- Deterministic reconciliation engine implemented.
+- Intelligent product matching implemented.
+- SQLite persistence and application services implemented.
+- Bounded AI investigation agent implemented.
+- Human review dashboard and audit history implemented.
 
-The business rules will be refined as the system is implemented and tested against synthetic transaction data.
+The implemented rules have been evaluated against synthetic transaction datasets. See [Experimental Findings](day14_evaluation_findings.md) for results and limitations.
 
 ---
 
-## Day 4 — Implemented Reconciliation Policies
+## Day 4 — Implemented Reconciliation Policies (Historical)
+
+This section records the original deterministic implementation. Exact-only product resolution was subsequently extended with intelligent matching.
 
 ### Exact Product Matching
 
@@ -612,3 +617,54 @@ actual savings.
 Aggregate amounts may contain overlapping exposure
 from suspected duplicate groups.
 
+
+## Current Financial Calculation Policy
+
+All monetary calculations use integer cents.
+
+### Non-Overlapping Disputed Amount
+
+For an invoice containing both quantity and price mismatches:
+
+    quantity_dispute = unsupported_quantity * invoice_unit_price
+
+    price_dispute = supported_quantity *
+                    max(0, invoice_unit_price - po_unit_price)
+
+    total_disputed = quantity_dispute + price_dispute
+
+Example:
+
+| Attribute | Value |
+|---|---:|
+| Ordered quantity | 100 |
+| Received quantity | 80 |
+| Previously billed quantity | 0 |
+| Current billed quantity | 100 |
+| PO unit price | $25 |
+| Invoice unit price | $30 |
+| Supported quantity | 80 |
+| Unsupported quantity | 20 |
+| Quantity dispute | $600 |
+| Non-overlapping price dispute | $400 |
+| Total disputed amount | $1,000 |
+
+The signed price difference across all billed units is $500.
+However, only $400 contributes to the aggregate disputed amount
+because the unsupported units are already fully disputed.
+
+### Financial Integrity Safeguards
+
+- Validation issues produce an unknown aggregate disputed amount.
+- Duplicate line identifiers invalidate aggregate calculations.
+- Calculated invoice totals must match reported invoice totals.
+- Missing receipts and suspected duplicate invoices produce
+  full-invoice disputes when financial information is reliable.
+- Unmatched or ambiguous products contribute their full line value
+  when the aggregate calculation is otherwise valid.
+- Underbilling does not offset unrelated disputed amounts.
+- Disputed amounts represent potential withholding exposure,
+  not confirmed losses or realized savings.
+
+Implementation: `app/reconciliation/calculations.py` and
+`app/reconciliation/rules.py`.

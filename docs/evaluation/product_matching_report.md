@@ -1,5 +1,7 @@
 # ReconFlow — Product Matching Evaluation Report
 
+> This report documents the original matching calibration and test evaluation. See the [Day 14 Experimental Evaluation](../day14_evaluation_findings.md) for subsequent reconciliation challenges and comparative findings.
+
 ## 1. Executive Summary
 
 ReconFlow implements four product matching approaches to associate supplier invoice and goods receipt line items with authorized purchase order products:

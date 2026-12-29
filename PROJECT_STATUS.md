@@ -2545,3 +2545,149 @@ Raw evaluation artifacts remain local and excluded from Git.
 
 Results are based on synthetic datasets, and agent qualitative
 assessments are AI-assisted rather than independently human-scored.
+
+---
+
+# Day 15 - Documentation, Architecture and Portfolio Preparation
+
+## Status
+
+Completed documentation and portfolio preparation.
+Day 15 documentation checkpoint complete.
+
+## Completed Tasks
+
+- 15.1 Repository audit and verified metrics inventory.
+- 15.2 README restructuring.
+- 15.3 Architecture and workflow diagrams.
+- 15.4 Technical design documentation.
+- 15.5 Experimental results and limitations.
+- 15.6 Setup and reproducibility documentation.
+- 15.7 REST API documentation.
+- 15.8 Dashboard and API screenshots.
+- 15.9 Demonstration workflow and narration scripts.
+- 15.10 GitHub presentation and repository audit.
+- 15.11 Resume and portfolio preparation.
+- 15.12 Technical interview preparation.
+- 15.13 Final documentation verification.
+
+## Documentation Deliverables
+
+- Restructured README with current architecture and benchmarks.
+- Updated financial rules and persistence design documentation.
+- Updated agent architecture and investigation workflow.
+- Updated matching strategy decisions and evaluation limitations.
+- Complete documentation of 21 REST API operations.
+- Setup and reproducibility guide.
+- Demonstration guide and presentation scripts.
+- Dashboard and Swagger screenshots.
+- Role-specific resume drafts and interview preparation material.
+
+## Verification Results
+
+| Check | Result |
+| --- | --- |
+| README and documentation files | 20 |
+| Local documentation links | 100 verified |
+| Missing local links | 0 |
+| Nonempty Mermaid diagrams | 16 |
+| Database schema tables | 15 |
+| REST API operations | 21 |
+| Screenshot integrity | 12 passed |
+| Git diff validation | Passed |
+| Application code changes | None |
+| Original database integrity | SHA-256 unchanged |
+| Additional paid API expenditure | $0.00 |
+
+Mermaid checks verified nonempty diagram blocks,
+not rendered diagram correctness.
+
+The original application database retained its SHA-256:
+
+3DDB8A57980C4CBF9C3E53ABA1E0CA75F5E9C9DA5F8B24FD6B3A6FDBDC081BC6
+
+## Demonstration Environment
+
+An isolated local demonstration database was created.
+
+Three completed investigations were generated using scripted
+provider responses through the application service layer.
+
+Demonstration reviews were simulated:
+
+- INV-00002: Missing receipt, pending review.
+- INV-00003: Quantity mismatch, approved.
+- INV-00004: Price mismatch, rejected.
+
+No live LLM requests were made.
+
+Investigation freshness must be reverified before recording.
+The demonstration database is excluded from version control.
+
+## Historical Testing Results
+
+Day 14 local checkpoint:
+
+- 2,301 passing automated tests.
+- Reported combined statement and branch coverage: 97.18%.
+
+The older coverage.json artifact does not represent the latest
+local coverage checkpoint.
+
+No full regression suite was executed on Day 15 because
+application code was not modified.
+
+## Hosted CI Findings
+
+Day 14 GitHub Actions run, commit bf2d957:
+
+- 2,216 tests passed.
+- 11 tests failed.
+- 74 setup or execution errors.
+
+Confirmed test failure source:
+
+`data/results/agent/day14_agent_dataset.json`
+
+The generated dataset is unavailable in a fresh Git checkout.
+
+Other failures require further root-cause investigation.
+
+The dependency security audit did not execute because
+Python 3.11.9 was unavailable for the Ubuntu 26.04 runner.
+
+The previously reported Pillow vulnerability remains
+an outstanding security finding pending reverification.
+
+## Security and Repository Audit
+
+- No tracked databases or credential files detected.
+- No matches in the preliminary credential pattern scan.
+- Sensitive local files remain excluded from Git.
+- No unexpected tracked ignored files.
+- No license selected.
+- No repository visibility changes.
+
+The preliminary credential scan does not constitute
+a comprehensive secret or Git history audit.
+
+## Day 16 Priorities
+
+1. Reproduce and fix clean-checkout test failures.
+2. Generate isolated and reproducible evaluation fixtures.
+3. Resolve CI Python runner compatibility.
+4. Reverify dependency vulnerabilities.
+5. Validate clean-environment installation.
+6. Reverify full regression tests and coverage.
+7. Implement portable demonstration initialization.
+8. Prevent unintended live API requests in demo mode.
+9. Verify investigation freshness.
+10. Address minor dashboard presentation issues.
+11. Evaluate secure portfolio deployment options.
+12. Record the final demonstration.
+13. Update final documentation and portfolio metrics.
+
+Do not weaken test assertions, suppress security findings,
+expose credentials or initiate paid API requests without approval.
+
+Deployment remains pending.

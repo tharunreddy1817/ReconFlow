@@ -14,10 +14,10 @@ From the project root, create and activate a virtual environment:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-lock.txt
 ```
 
-Initialize and populate the database using the existing ReconFlow setup and synthetic data ingestion procedures.
+Initialize and populate the database using the [Setup and Reproducibility Guide](SETUP.md).
 
 Configure provider credentials using the project's environment configuration. Never commit API keys.
 
@@ -72,6 +72,8 @@ Inspect reconciliation status, financial impact, exceptions, product matching in
 Batch reconciliation supports selected invoices or all invoices and requires explicit confirmation.
 
 ## 7. AI Investigation
+
+Under the default provider configuration, submitting an investigation may consume paid API credits. Mock CLI execution does not change the dashboard provider configuration.
 
 Select an eligible invoice with reconciliation exceptions or a review-required status.
 

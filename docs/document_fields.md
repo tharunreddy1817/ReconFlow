@@ -94,7 +94,7 @@ The catalog price is a reference price. The purchase order contains the actual a
 
 **Foreign key:** product_id
 
-The parent purchase order ID will be stored as an additional foreign key in the database table.
+The parent purchase order ID is stored as an additional foreign key in the database table.
 
 ## 7. GoodsReceipt
 
@@ -135,7 +135,7 @@ A missing goods receipt is represented by the absence of a receipt record.
 
 **Optional foreign key:** product_id
 
-The parent receipt ID will be stored as an additional foreign key in the database table.
+The parent receipt ID is stored as an additional foreign key in the database table.
 
 ## 9. Invoice
 
@@ -180,7 +180,7 @@ The internal invoice ID uniquely identifies each stored invoice record. Supplier
 
 **Optional foreign key:** product_id
 
-The parent invoice ID will be stored as an additional foreign key in the database table.
+The parent invoice ID is stored as an additional foreign key in the database table.
 
 ## 11. Entity Relationships
 
@@ -229,14 +229,14 @@ Arithmetic discrepancies in incoming documents must be preserved for later inves
 - Restrict currency to USD.
 - Support optional product identifiers.
 
-### SQLite Database (Planned)
+### SQLite Database
 
 - Enforce primary key uniqueness.
 - Enforce foreign key relationships.
 - Maintain persistent document records.
 - Support multiple receipts and invoices per purchase order.
 
-### Reconciliation Engine (Planned)
+### Reconciliation Engine
 
 - Detect quantity mismatches.
 - Detect price discrepancies.
@@ -262,7 +262,7 @@ Example:
 | Goods Receipt | None | Logitech K270 Keyboard |
 | Invoice | None | LOGI K270 WL KB |
 
-The matching engine will identify corresponding products using exact, fuzzy and semantic matching.
+The matching subsystem implements exact, fuzzy, semantic and hybrid matching. Runtime reconciliation supports exact, fuzzy and hybrid strategies, with calibrated fuzzy matching as the default.
 
 ## 15. MVP Assumptions and Limitations
 
@@ -280,11 +280,11 @@ The matching engine will identify corresponding products using exact, fuzzy and 
 - Purchase order references are required in validated documents.
 - Unknown product identifiers are permitted in receipts and invoices.
 - Real financial payments are not executed.
-- Final financial decisions require human approval.
+- Investigation report approval does not authorize payment.
 
 ## 16. Known Validation Limitations
 
-The initial Pydantic schemas do not yet enforce:
+The original entity schemas had the following validation limitations. This historical list is not a comprehensive description of current validation:
 
 - Email format validation.
 - Whitespace-only string rejection.
@@ -294,12 +294,15 @@ The initial Pydantic schemas do not yet enforce:
 - Cross-record uniqueness.
 - Foreign key existence.
 
-Database constraints and additional validation will be implemented during later development stages.
+SQLite now enforces primary and foreign key constraints. Application services and reconciliation rules provide additional validation.
 
 ## 17. Implementation Status
 
 - All eight Pydantic entity classes implemented.
 - Entity imports verified successfully.
 - Initial validation tests completed by the developer.
-- Database tables not implemented yet.
-- Reconciliation engine not implemented yet.
+- SQLite persistence implemented.
+- Deterministic reconciliation implemented.
+- Document extraction and ingestion implemented.
+- Intelligent product resolution implemented.
+- Investigation persistence and human review implemented.

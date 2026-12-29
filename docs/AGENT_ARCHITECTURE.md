@@ -23,6 +23,10 @@ The investigation subsystem consists of the following components:
 | Agent prompts | Investigation instructions and evidence-grounding requirements |
 | Agent executor | Iterative execution, tool feedback and termination |
 | Investigation CLI | Offline and live investigation execution |
+| Report validator | Structured report and evidence validation |
+| Resolution policy | Exception-specific action restrictions |
+| Investigation service | Workflow orchestration and persistence |
+| Human review | Approval, rejection and review audit history |
 
 ## 3. Investigation Workflow
 
@@ -105,7 +109,7 @@ The model cannot directly execute arbitrary SQL, modify financial records, appro
 
 Investigation scope enforcement is not a substitute for application-level authentication or authorization.
 
-## 8. Execution States
+## 8. Agent Execution States
 
 | State | Meaning |
 |---|---|
@@ -115,7 +119,7 @@ Investigation scope enforcement is not a substitute for application-level authen
 | FAILED | Investigation could not complete successfully |
 | LIMIT_REACHED | A configured execution limit was reached |
 
-A completed execution does not guarantee that every claim in the generated report is financially accurate.
+A completed agent execution is not equivalent to a validated and persisted investigation report. Subsequent report validation is required.
 
 ## 9. Testing Strategy
 
@@ -166,17 +170,76 @@ Mock execution verifies orchestration and evidence retrieval rather than languag
 
 ## 11. Current Limitations
 
-- Investigation responses are currently unstructured text.
-- Claim-level evidence verification is not implemented.
-- Persisted reconciliation evidence may be outdated.
-- Live model investigation accuracy has not been established by offline tests.
+- Structured investigation reports are implemented, but natural-language explanations may still contain unsupported claims.
+- Structured evidence references are validated, but comprehensive claim-level verification of natural-language explanations is not implemented.
+- Persisted reconciliation evidence may become outdated. Freshness checks protect report validation and approval workflows.
+- Day 14 includes limited live model evaluation on synthetic cases. Real-world investigation accuracy remains unestablished.
 - Prompt injection tests simulate malicious model behavior rather than measuring live model resistance.
-- Investigation execution traces are not persisted in the application database.
-- Investigation API endpoints are not yet implemented.
+- Persisted execution traces may contain sensitive financial information.
 - Application-level authentication and authorization are not implemented.
-- Integration tests depend on an existing synthetic database containing persisted reconciliation results.
+- Integration tests rely on synthetic financial evidence and do not establish real-world investigation reliability.
 - Execution traces may contain financial information and require appropriate storage and access controls.
 
-## 12. Next Development Phase
+## 12. Structured Reports and Human Review
 
-The next phase will focus on structured exception investigation reports, evidence references, resolution recommendations, financial consistency validation and investigation quality evaluation.
+Agent-generated report drafts undergo structured validation before
+being accepted as completed investigation reports.
+
+Validation includes:
+
+- Reconciliation snapshot consistency.
+- Evidence reference validation.
+- Finding and exception consistency.
+- Exception-specific resolution action restrictions.
+- Required exception coverage.
+- Evidence freshness checks.
+
+Authoritative financial fields originate from deterministic
+reconciliation results rather than model-generated calculations.
+
+Completed reports and execution metadata are persisted.
+Human reviewers can approve or reject eligible investigations,
+with review decisions recorded in the audit history.
+
+Approval does not authorize payment, modify financial transactions
+or override deterministic reconciliation results.
+
+See [Investigation Workflow](INVESTIGATION_WORKFLOW.md).
+
+## 13. Resolution Policy
+
+| Exception | Specific permitted recommendations |
+|---|---|
+| QUANTITY_MISMATCH | VERIFY_DELIVERY, REQUEST_CORRECTED_INVOICE |
+| PRICE_MISMATCH | VERIFY_AGREED_PRICE, REQUEST_CORRECTED_INVOICE |
+| MISSING_RECEIPT | REQUEST_GOODS_RECEIPT, VERIFY_DELIVERY |
+| DUPLICATE_INVOICE | REVIEW_DUPLICATE |
+| UNMATCHED_PRODUCT | MANUAL_PRODUCT_MATCH |
+
+Common permitted recommendations include HOLD_PAYMENT,
+REQUEST_ADDITIONAL_EVIDENCE and ESCALATE_FOR_REVIEW.
+
+These actions are advisory recommendations, not executable
+financial operations.
+
+Implementation: app/agent/resolution_policy.py.
+
+## 14. Day 14 Experimental Findings
+
+The investigation evaluation compared deterministic templates,
+fixed-context LLM investigation and tool-calling LLM investigation
+across 30 synthetic cases, including three missing-evidence cases.
+
+The deterministic baseline achieved the strongest measured
+overall results. Tool calling did not outperform fixed-context
+investigation in this experiment.
+
+Structured validation and execution safeguards reduced risk,
+but did not eliminate invalid responses or unsupported claims.
+
+The live evaluation used gpt-4.1-mini. Results are limited by
+synthetic evidence, single-run evaluations and an AI-assisted
+assessment rubric.
+
+See [Day 14 Evaluation Findings](day14_evaluation_findings.md)
+for quantitative results, estimated costs and limitations.

@@ -1,5 +1,7 @@
 # ReconFlow — Deterministic Evaluation Baseline
 
+> Historical Day 4 baseline. Results and limitations are preserved as originally recorded. See the [Day 14 Experimental Evaluation](day14_evaluation_findings.md) for subsequent experiments.
+
 ## Experiment 1: Exact-ID Reconciliation
 
 Date: December 19, 2026
@@ -65,7 +67,7 @@ engine during prediction.
 | Missing predictions | 0 |
 | Automated tests passed | 74/74 |
 
-## Future Experiment Comparison
+## Original Day 4 Experiment Plan
 
 | Method | Exception Accuracy | Product Mapping Accuracy |
 |---|---:|---:|
@@ -74,6 +76,8 @@ engine during prediction.
 | Fuzzy matching | Pending | Pending |
 | Semantic matching | Pending | Pending |
 | Hybrid matching | Pending | Pending |
+
+Pending entries represent the original Day 4 development state, not the current implementation status.
 
 Future methods must be compared using equivalent datasets
 and input conditions.

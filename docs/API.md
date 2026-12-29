@@ -11,7 +11,7 @@ The API is implemented using FastAPI and integrates with ReconFlow's document pr
 From the project root, activate the virtual environment and execute:
 
 ```powershell
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Base URL: `http://127.0.0.1:8000`
@@ -24,6 +24,8 @@ Interactive documentation:
 
 ## API Endpoints
 
+The API exposes 21 endpoints, including the six investigation and human review endpoints documented below.
+
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | Check application health |
@@ -32,10 +34,14 @@ Interactive documentation:
 | GET | `/api/v1/ingestions/{ingestion_id}` | Retrieve an ingestion record |
 | GET | `/api/v1/purchase-orders/{po_id}` | Retrieve a purchase order |
 | GET | `/api/v1/goods-receipts/{receipt_id}` | Retrieve a goods receipt |
+| GET | `/api/v1/invoices` | List invoices |
 | GET | `/api/v1/invoices/{invoice_id}` | Retrieve an invoice |
 | POST | `/api/v1/reconciliation/batch` | Execute batch reconciliation |
 | POST | `/api/v1/reconciliation/{invoice_id}` | Reconcile an individual invoice |
 | GET | `/api/v1/reconciliation/{invoice_id}` | Retrieve the latest reconciliation result |
+| GET | `/api/v1/reconciliation/results` | List latest reconciliation results |
+| GET | `/api/v1/reconciliation/runs` | List reconciliation runs |
+| GET | `/api/v1/reconciliation/summary` | Retrieve reconciliation summary |
 | GET | `/api/v1/reconciliation/{invoice_id}/history` | Retrieve reconciliation history |
 
 ## Document Ingestion
@@ -49,7 +55,7 @@ Supported formats:
 - JPG
 - JPEG
 
-Maximum file size: 20 MB.
+Maximum file size: 20 MiB (20,971,520 bytes).
 
 Maximum image resolution: 25 million pixels.
 
@@ -144,12 +150,16 @@ Financial discrepancies are business outcomes rather than HTTP request failures.
 
 ## Pagination
 
-Ingestion and reconciliation history endpoints support:
+Invoice listing, ingestion listing, reconciliation results, reconciliation runs, reconciliation history and investigation listing/history endpoints support:
 
 - `limit`: 1–100, default 50.
 - `offset`: non-negative integer, default 0.
 
-Ingestion history additionally supports filtering by ingestion status.
+Supported filters:
+
+- Ingestion listing: status.
+- Latest reconciliation results: status.
+- Investigation listing: status and review_status.
 
 Example:
 
@@ -195,6 +205,10 @@ Audited ingestion failures and conflicts return typed ingestion results rather t
 
 Internal processing errors are sanitized before being returned to clients.
 
+Request validation failures return VALIDATION_ERROR and identify the first invalid field when available.
+
+The OpenAPI specification does not explicitly declare every runtime error response. Runtime exception handlers define the actual error response format.
+
 ## Security and Reliability
 
 Implemented safeguards:
@@ -225,7 +239,7 @@ Run end-to-end API integration tests:
 python -m pytest tests/test_api_integration.py -v
 ```
 
-Day 9 verification results:
+Historical Day 9 verification results:
 
 - Total automated tests passed: 697.
 - End-to-end integration tests passed: 20.
@@ -236,7 +250,7 @@ Integration tests exercise actual PDF generation, native document extraction, AP
 
 - Authentication and authorization are not implemented.
 - Rate limiting is not implemented.
-- Document processing and reconciliation requests are synchronous.
+- Document processing, reconciliation and investigation requests are synchronous.
 - PDF signature validation is not comprehensive malware detection.
 - Upload limits are enforced during application-level file processing.
 - Extraction supports established document layouts and product identifier conventions.
@@ -354,3 +368,54 @@ Returns the recorded review audit history.
 The investigation API currently lacks authentication and role-based authorization. It is intended for local development and controlled testing.
 
 Creating an investigation using the default OpenAI provider may incur API usage costs.
+
+Repeated investigation submissions may create additional persisted outcomes and incur additional charges. Inspect persisted history before retrying a request with an uncertain outcome.
+## Read-Only API Examples
+
+The following requests retrieve existing records without executing
+reconciliation or invoking an AI provider.
+
+Start the backend before running these examples.
+
+### Health Check
+
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/health"
+
+### List Invoices
+
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/invoices?limit=10&offset=0"
+
+### Retrieve Reconciliation Summary
+
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/reconciliation/summary"
+
+### List Latest Exception Results
+
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/reconciliation/results?status=EXCEPTION&limit=10"
+
+### Retrieve Reconciliation Runs
+
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/reconciliation/runs?limit=10"
+
+### List Investigations Awaiting Review
+
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/investigations?status=COMPLETED&review_status=PENDING"
+
+## API Contract Reference
+
+The running application exposes its generated OpenAPI specification
+at /openapi.json.
+
+Swagger UI provides interactive request and response schema inspection.
+
+See [Setup and Reproducibility](SETUP.md) for startup instructions
+and [Security Considerations](SECURITY.md) for deployment restrictions.
+
+
+## Swagger UI Screenshots
+
+The interactive OpenAPI documentation exposes 21 API operations.
+
+![API overview](screenshots/06-api-1.png)
+
+![Reconciliation and investigation endpoints](screenshots/06-api-2.png)

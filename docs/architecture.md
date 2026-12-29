@@ -23,22 +23,80 @@ The architecture separates probabilistic product identification from determinist
 
 ```mermaid
 flowchart TD
-    A[Native PDF Documents] --> D[PDF Extraction]
-    B[Scanned Documents and Images] --> E[OCR Extraction]
-    D --> F[Information Extraction]
-    E --> F
-    F --> G[Pydantic Financial Entities]
-    C[Structured JSON Data] --> G
-    G --> H[SQLite Persistence Layer]
-    H --> I[Purchase Order Product Resolver]
-    J[Matching Configuration] --> I
-    I --> K[Product Matching]
-    K --> L[Three-Way Reconciliation Engine]
-    H --> L
-    L --> M[Reconciliation Results]
-    M --> N[Matching Evidence]
-    M --> O[Financial Exceptions]
-    M --> P[Recommended Actions]
+    User[Accounts Payable User]
+
+    subgraph Presentation
+        UI[Streamlit Dashboard]
+        Client[REST API Client]
+        UI --> Client
+    end
+
+    subgraph Backend
+        API[FastAPI REST API]
+        Ingest[Ingestion Service]
+        Recon[Reconciliation Service]
+        Investigate[Investigation Service]
+
+        API --> Ingest
+        API --> Recon
+        API --> Investigate
+    end
+
+    subgraph DocumentUnderstanding[Document Understanding]
+        PDF[Native PDF Extraction]
+        OCR[OCR Extraction]
+        IE[Structured Information Extraction]
+        Validate[Pydantic Validation]
+
+        PDF --> IE
+        OCR --> IE
+        IE --> Validate
+    end
+
+    subgraph FinancialEngine[Deterministic Financial Engine]
+        Match[PO-Scoped Product Matching]
+        Rules[Three-Way Reconciliation]
+        Result[Exceptions and Financial Evidence]
+
+        Match --> Rules
+        Rules --> Result
+    end
+
+    subgraph Investigation[AI Investigation and Review]
+        Agent[Bounded Investigation Agent]
+        Tools[Scoped Read-Only Tools]
+        Provider[Mock or OpenAI Provider]
+        Report[Report and Policy Validation]
+        Review[Human Review Workflow]
+
+        Agent <--> Provider
+        Agent <--> Tools
+        Agent --> Report
+    end
+
+    subgraph Persistence
+        Repo[Database Repositories]
+        DB[(SQLite Database)]
+        Repo <--> DB
+    end
+
+    User --> UI
+    Client <--> API
+
+    Ingest --> PDF
+    Ingest --> OCR
+    Validate --> Ingest
+    Ingest <--> Repo
+
+    Recon --> Match
+    Result --> Recon
+    Recon <--> Repo
+
+    Investigate --> Agent
+    Tools --> Repo
+    Report --> Investigate
+    Investigate --> Review
+    Investigate <--> Repo
 ```
 
 The diagram represents the logical relationships between implemented components. Individual processing stages currently operate through Python modules and scripts rather than a unified application interface.
@@ -308,15 +366,42 @@ The reconciliation engine is implemented in `app/reconciliation/`.
 
 ```mermaid
 flowchart TD
-    A[Invoice Identifier] --> B[Retrieve Invoice and Purchase Order]
-    B --> C[Retrieve Goods Receipts]
-    C --> D[Retrieve Relevant Invoice History]
-    D --> E[Resolve Product Identities]
-    E --> F[Aggregate Ordered and Received Quantities]
-    F --> G[Calculate Previously Billed Quantities]
-    G --> H[Apply Financial Business Rules]
-    H --> I[Calculate Financial Impact]
-    I --> J[Construct Reconciliation Result]
+    A[Purchase Orders, Goods Receipts and Invoices] --> B[Document Ingestion]
+    B --> C[PDF Extraction or OCR]
+    C --> D[Structured Extraction and Validation]
+
+    D --> E{Valid financial entity?}
+    E -->|No| F[Record ingestion failure]
+    E -->|Yes| G[Duplicate and Conflict Checks]
+
+    G -->|New entity| H[Persist financial records]
+    G -->|Duplicate or conflict| I[Record ingestion outcome]
+
+    H --> J[(SQLite Database)]
+    J --> K[Single or Batch Reconciliation]
+
+    K --> L[Retrieve Invoice, PO, Receipts and History]
+    L --> M[PO-Scoped Product Resolution]
+    M --> N[Aggregate Quantities and Previous Billing]
+    N --> O[Apply Deterministic Financial Rules]
+    O --> P[Calculate Financial Impact]
+    P --> Q{Reconciliation Status}
+
+    Q --> R[MATCHED]
+    Q --> S[EXCEPTION]
+    Q --> T[REVIEW_REQUIRED]
+
+    R --> U[Persist Reconciliation Result]
+    S --> U
+    T --> U
+
+    U --> V[Dashboard and Audit History]
+    V --> W{Investigation eligible?}
+
+    W -->|Yes| X[Optional AI Investigation]
+    W -->|No| Y[Display Reconciliation Result]
+
+    X --> Z[Report Validation and Human Review]
 ```
 
 ### 11.2 Reconciliation Rules
@@ -740,27 +825,31 @@ The database now contains 13 application tables, divided into three functional g
 
 ```mermaid
 erDiagram
-    suppliers ||--o{ purchase_orders : receives
+    suppliers ||--o{ purchase_orders : supplies
     suppliers ||--o{ invoices : issues
 
-    purchase_orders ||--|{ purchase_order_items : contains
+    purchase_orders ||--o{ purchase_order_items : contains
     purchase_orders ||--o{ goods_receipts : fulfilled_by
     purchase_orders ||--o{ invoices : billed_by
 
-    goods_receipts ||--|{ goods_receipt_items : contains
-    invoices ||--|{ invoice_items : contains
+    goods_receipts ||--o{ goods_receipt_items : contains
+    invoices ||--o{ invoice_items : contains
 
     products ||--o{ purchase_order_items : identifies
-    products o|--o{ goods_receipt_items : identifies
-    products o|--o{ invoice_items : identifies
+    products o|--o{ goods_receipt_items : references
+    products o|--o{ invoice_items : references
 
     reconciliation_runs ||--o{ reconciliation_results : produces
     invoices ||--o{ reconciliation_results : reconciled_as
-    purchase_orders ||--o{ reconciliation_results : referenced_by
-    suppliers ||--o{ reconciliation_results : referenced_by
+    purchase_orders ||--o{ reconciliation_results : references
+    suppliers ||--o{ reconciliation_results : references
 
     reconciliation_results ||--o{ reconciliation_matched_items : contains
     reconciliation_results ||--o{ reconciliation_exceptions : reports
+
+    invoices ||--o{ investigations : investigated_by
+    reconciliation_results o|--o{ investigations : supports
+    investigations ||--o| investigation_reviews : receives
 
     document_ingestions {
         string ingestion_id PK
@@ -768,6 +857,26 @@ erDiagram
         string document_type
         string entity_id
         string status
+    }
+
+    investigations {
+        string investigation_id PK
+        string invoice_id FK
+        string reconciliation_result_id FK
+        string status
+        string report_json
+        string execution_json
+        string review_status
+    }
+
+    investigation_reviews {
+        string review_id PK
+        string investigation_id FK,UK
+        string reviewer_id
+        string previous_status
+        string decision
+        string comment
+        string reviewed_at
     }
 ```
 

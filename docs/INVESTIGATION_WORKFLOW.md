@@ -10,32 +10,49 @@ The deterministic reconciliation engine remains the authoritative source of fina
 
 ## 2. Architecture
 
-```text
-REST API
-    |
-InvestigationService
-    |
-StructuredInvestigator
-    |
-AgentExecutor <--> LLM Provider
-    |
-ToolRegistry
-    |
-Read-only Evidence Tools
-    |
-SQLite Database
+```mermaid
+flowchart TD
+    A[Investigation Request] --> B[InvestigationService]
+    B --> C[Validate Request and Invoice]
 
-Agent Response
-    |
-InvestigationDraft
-    |
-InvestigationReportValidator
-    |
-Validated InvestigationReport
-    |
-Investigation Repository
-    |
-Human Review and Audit History
+    C -->|Invalid| D[Return API Error]
+    C -->|Valid| E[Retrieve Latest Reconciliation Result]
+
+    E --> F{Evidence available?}
+    F -->|No| G[EVIDENCE_UNAVAILABLE]
+    F -->|Yes| H[StructuredInvestigator]
+
+    H --> I[Bounded AgentExecutor]
+    I <--> J[Mock or OpenAI Provider]
+    I <--> K[ToolRegistry]
+    K --> L[Scoped Read-Only Evidence Tools]
+    L --> M[(SQLite Database)]
+
+    I --> N{Execution successful?}
+    N -->|No| O[EXECUTION_FAILED or LIMIT_REACHED]
+    N -->|Yes| P[Parse InvestigationDraft]
+
+    P --> Q{Schema valid?}
+    Q -->|No| R[INVALID_RESPONSE]
+    Q -->|Yes| S[Validate Evidence, Coverage and Resolution Policy]
+
+    S --> T{Validation passed and evidence current?}
+    T -->|No| U[VALIDATION_FAILED]
+    T -->|Yes| V[Construct Authoritative InvestigationReport]
+
+    V --> W[Persist COMPLETED Investigation]
+    W --> X[PENDING Human Review]
+
+    G --> Y[Persist Failed Investigation]
+    O --> Y
+    R --> Y
+    U --> Y
+
+    Z[Unexpected Investigation Error] --> AA[INTERNAL_ERROR]
+    AA --> Y
+
+    W --> M
+    Y --> M
 ```
 
 ## 3. Investigation Lifecycle
@@ -129,12 +146,30 @@ Database constraints and transactional repository operations protect consistency
 
 ## 9. Human Review
 
-```text
-Completed Investigation
-         |
-       PENDING
-       /     \
- APPROVED   REJECTED
+```mermaid
+flowchart TD
+    A[Human Review Request] --> B{Completed and pending?}
+
+    B -->|No| C[Reject Review Request]
+    B -->|Yes| D{Requested Decision}
+
+    D -->|Approve| E{Reconciliation Evidence Current?}
+    E -->|No| F[Reject Stale Approval Request]
+    E -->|Yes| G[APPROVED]
+
+    D -->|Reject| H[REJECTED]
+
+    G --> I[Atomic Review Transaction]
+    H --> I
+
+    I --> J[Update Stored Review Status]
+    I --> K[Insert Review Audit Record]
+
+    J --> L[Terminal Review Decision]
+    K --> L
+
+    L --> M[Original Report Remains Unchanged]
+    M --> N[No Payment or Financial Modification]
 ```
 
 Only completed investigations can be reviewed.
