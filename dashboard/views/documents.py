@@ -173,6 +173,7 @@ def render_upload_form(
             "Select a document",
             type=["pdf", "png", "jpg", "jpeg"],
             accept_multiple_files=False,
+            max_upload_size=MAX_UPLOAD_SIZE // (1024 * 1024),
             key="document_upload_file",
         )
 

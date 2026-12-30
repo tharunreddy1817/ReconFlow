@@ -22,8 +22,6 @@ from app.evaluation.agent_metrics import (
 
 APPROACH = EvaluationApproach.DETERMINISTIC
 
-from pathlib import Path
-
 from app.agent.models import (
     ToolResult,
     ToolExecutionStatus,
@@ -44,7 +42,6 @@ from app.agent.report_validator import (
 from app.agent.tools import get_matching_evidence
 
 from app.agent.tools.base import (
-    DEFAULT_DB_PATH,
     read_only_connection,
 )
 
@@ -52,24 +49,16 @@ from app.database.reconciliation_repository import (
     get_latest_reconciliation_result,
 )
 
-from app.evaluation.agent_models import (
-    AgentEvaluationDataset,
-)
-
-
 @pytest.fixture(scope="module")
-def evaluation_dataset():
-
-    return AgentEvaluationDataset.model_validate_json(
-        Path(
-            "data/results/agent/day14_agent_dataset.json"
-        ).read_text(encoding="utf-8")
-    )
+def evaluation_dataset(agent_evaluation_dataset):
+    return agent_evaluation_dataset
 
 
 @pytest.fixture
-def build_real_report(evaluation_dataset):
-
+def build_real_report(
+    evaluation_dataset,
+    agent_seed_db,
+):
     def build(case_id):
 
         case = next(
@@ -80,7 +69,7 @@ def build_real_report(evaluation_dataset):
 
         invoice_id = case.request.invoice_id
 
-        with read_only_connection(DEFAULT_DB_PATH) as conn:
+        with read_only_connection(agent_seed_db) as conn:
 
             stored = get_latest_reconciliation_result(
                 conn, invoice_id
@@ -94,7 +83,7 @@ def build_real_report(evaluation_dataset):
             status=ToolExecutionStatus.SUCCESS,
             data=get_matching_evidence(
                 invoice_id=invoice_id,
-                db_path=DEFAULT_DB_PATH,
+                db_path=agent_seed_db,
             ),
         )
 

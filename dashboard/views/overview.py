@@ -203,16 +203,9 @@ def render_exception_distribution(
 def render_reconciliation_charts(
     summary: dict[str, Any],
 ) -> None:
+    render_status_distribution(summary)
 
-    left, right = st.columns(2)
-
-    with left:
-
-        render_status_distribution(summary)
-
-    with right:
-
-        render_exception_distribution(summary)
+    render_exception_distribution(summary)
 
 def render_operational_metrics(
     client: ReconFlowAPIClient,

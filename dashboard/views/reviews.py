@@ -13,6 +13,7 @@ from dashboard.exceptions import DashboardAPIError
 
 from dashboard.components.investigation_report import (
     render_investigation_report,
+    render_investigation_freshness,
 )
 
 from dashboard.config import (
@@ -268,6 +269,8 @@ def render_pending_review_details(
         )
 
         return
+
+    render_investigation_freshness(client, investigation)
 
     render_investigation_report(
         investigation
@@ -1104,6 +1107,8 @@ def render_review_history_details(
         "are read-only."
     )
 
+    render_investigation_freshness(client, investigation)
+
     render_investigation_report(
         investigation
     )
@@ -1354,6 +1359,8 @@ def render_pinned_review(
             "This investigation is not eligible "
             "for human review."
         )
+
+        render_investigation_freshness(client, investigation)
 
         render_investigation_report(
             investigation

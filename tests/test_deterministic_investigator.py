@@ -12,11 +12,9 @@ from app.agent.investigation_models import (
     InvestigationStatus,
 )
 
-from app.agent.tools.base import DEFAULT_DB_PATH
 from app.agent.resolution_policy import is_action_allowed
 
 from app.evaluation.agent_models import (
-    AgentEvaluationDataset,
     EvidenceCondition,
 )
 
@@ -32,34 +30,24 @@ from app.evaluation.deterministic_investigator import (
 from app.schemas.reconciliation import ExceptionType
 
 
-DATASET_PATH = Path(
-    "data/results/agent/day14_agent_dataset.json"
-)
-
-MISSING_DB_PATH = Path(
-    "data/results/agent/missing_evidence.db"
-)
+@pytest.fixture(scope="module")
+def dataset(agent_evaluation_dataset):
+    return agent_evaluation_dataset
 
 
 @pytest.fixture(scope="module")
-def dataset():
-
-    return AgentEvaluationDataset.model_validate_json(
-        DATASET_PATH.read_text(encoding="utf-8")
+def investigator(agent_seed_db):
+    return DeterministicInvestigator(
+        db_path=agent_seed_db
     )
 
 
 @pytest.fixture(scope="module")
-def investigator():
-
-    return DeterministicInvestigator()
-
-
-@pytest.fixture(scope="module")
-def missing_evidence_investigator():
-
+def missing_evidence_investigator(
+    agent_missing_evidence_db,
+):
     return DeterministicInvestigator(
-        db_path=MISSING_DB_PATH
+        db_path=agent_missing_evidence_db
     )
 
 
@@ -278,11 +266,13 @@ def test_database_remains_unchanged(
     dataset,
     investigator,
     missing_evidence_investigator,
+    agent_seed_db,
+    agent_missing_evidence_db,
 ):
 
     paths = [
-        DEFAULT_DB_PATH,
-        MISSING_DB_PATH,
+        agent_seed_db,
+        agent_missing_evidence_db,
     ]
 
     before = {

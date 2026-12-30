@@ -4,7 +4,14 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
-from app.api.dependencies import get_db_path
+from app.api.dependencies import (
+    get_db_path,
+    get_investigation_service,
+)
+
+from app.services.investigation_service import (
+    InvestigationService,
+)
 from app.api.routes.health import router as health_router
 from app.database.connection import DB_PATH, initialize_database
 
@@ -28,9 +35,16 @@ from app.api.routes.investigations import (
 
 def create_app(
     db_path: str | Path = DB_PATH,
+    *,
+    offline_demo: bool = False,
 ) -> FastAPI:
 
     database_path = Path(db_path)
+
+    if offline_demo and database_path.resolve() == Path(DB_PATH).resolve():
+        raise ValueError(
+            "Offline demo mode requires an isolated database"
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -52,6 +66,14 @@ def create_app(
     app.dependency_overrides[get_db_path] = (
         lambda: database_path
     )
+
+    if offline_demo:
+        app.dependency_overrides[get_investigation_service] = (
+            lambda: InvestigationService(
+                db_path=database_path,
+                offline_demo=True,
+            )
+        )
 
     app.include_router(health_router)
 

@@ -41,6 +41,7 @@ from dashboard.components.pagination import (
 
 from dashboard.components.investigation_report import (
     render_investigation_report,
+    render_investigation_freshness,
 )
 
 from dashboard.formatters import (
@@ -320,7 +321,6 @@ def render_investigation_form(
 def render_latest_investigation_outcome(
     client: ReconFlowAPIClient,
     invoice_id: str,
-    reconciliation_result_id: str | None,
 ) -> None:
 
     stored = st.session_state.get(
@@ -355,19 +355,7 @@ def render_latest_investigation_outcome(
         investigation
     )
 
-    if (
-        investigation["status"] == "COMPLETED"
-        and investigation.get(
-            "reconciliation_result_id"
-        ) != reconciliation_result_id
-    ):
-
-        st.warning(
-            "This investigation references an older "
-            "or currently unavailable reconciliation "
-            "result. Its findings may no longer "
-            "reflect the latest evidence."
-        )
+    render_investigation_freshness(client, investigation)
 
     render_investigation_report(investigation)
 
@@ -418,11 +406,7 @@ def render_new_investigation(
         invoice_id,
     )
 
-    reconciliation_result_id = None
-
     if stored is not None:
-
-        reconciliation_result_id = stored["result_id"]
 
         render_reconciliation_context(stored)
 
@@ -437,7 +421,6 @@ def render_new_investigation(
     render_latest_investigation_outcome(
         client,
         invoice_id,
-        reconciliation_result_id,
     )
 
 def reset_investigation_history_pagination():
@@ -529,6 +512,8 @@ def render_investigation_details(
         render_api_error(error)
 
         return
+
+    render_investigation_freshness(client, investigation)
 
     render_investigation_report(investigation)
 

@@ -48,6 +48,9 @@ from app.schemas.investigation_persistence import (
 
 from app.schemas.reconciliation import ReviewStatus
 
+from app.agent.providers.demo_provider import (
+    build_demo_provider,
+)
 
 class InvestigationServiceError(ValueError):
     pass
@@ -66,14 +69,25 @@ class InvestigationService:
         db_path: str | Path = DB_PATH,
         config: AgentConfig | None = None,
         provider: BaseLLMProvider | None = None,
+        *,
+        offline_demo: bool = False,
     ):
+        if offline_demo and provider is not None:
+            raise ValueError(
+                "External providers are not allowed in offline demo mode"
+            )
 
         self._db_path = Path(db_path).resolve()
+        self._offline_demo = offline_demo
 
-        self._investigator = StructuredInvestigator(
-            config=config,
-            provider=provider,
-            db_path=self._db_path,
+        self._investigator = (
+            None
+            if offline_demo
+            else StructuredInvestigator(
+                config=config,
+                provider=provider,
+                db_path=self._db_path,
+            )
         )
 
     def _ensure_invoice_exists(
@@ -117,9 +131,27 @@ class InvestigationService:
 
         # No write transaction is held during
         # external LLM execution.
-        outcome = self._investigator.investigate(
-            request
-        )
+        if self._offline_demo:
+            investigator = StructuredInvestigator(
+                config=AgentConfig(
+                    provider="mock",
+                    model_name="offline-demo",
+                ),
+                provider=build_demo_provider(
+                    request,
+                    self._db_path,
+                ),
+                db_path=self._db_path,
+            )
+        else:
+            investigator = self._investigator
+
+        if investigator is None:
+            raise InvestigationServiceError(
+                "Investigator is not configured"
+            )
+
+        outcome = investigator.investigate(request)
 
         if outcome.invoice_id != request.invoice_id:
 

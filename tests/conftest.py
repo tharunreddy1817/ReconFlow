@@ -724,3 +724,88 @@ def native_test_documents(tmp_path_factory):
     )
 
     return output_dir
+
+@pytest.fixture(scope="session")
+def agent_evaluation_dataset(agent_seed_db):
+
+    from scripts.generate_agent_evaluation_dataset import (
+        SEED,
+        build_ordinary_cases,
+        build_security_cases,
+        build_missing_evidence_cases,
+        validate_dataset,
+    )
+
+    from app.evaluation.agent_models import (
+        AgentEvaluationDataset,
+    )
+
+    with read_only_connection(agent_seed_db) as conn:
+        ordinary = build_ordinary_cases(conn)
+
+    security = build_security_cases(ordinary)
+    missing = build_missing_evidence_cases(ordinary)
+
+    dataset = AgentEvaluationDataset(
+        dataset_version="1.0",
+        seed=SEED,
+        source_files=[],
+        cases=ordinary + security + missing,
+    )
+
+    validate_dataset(dataset)
+
+    assert len(dataset.cases) == 30
+
+    return dataset
+
+
+@pytest.fixture(scope="session")
+def agent_missing_evidence_db(
+    tmp_path_factory,
+    agent_seed_db,
+):
+
+    directory = tmp_path_factory.mktemp(
+        "agent_missing_evidence"
+    )
+
+    destination = directory / "missing_evidence.db"
+
+    with read_only_connection(agent_seed_db) as source:
+        with closing(
+            sqlite3.connect(destination)
+        ) as target:
+            source.backup(target)
+
+    with closing(sqlite3.connect(destination)) as conn:
+
+        conn.execute("PRAGMA foreign_keys = ON")
+
+        with conn:
+            for table in (
+                "investigations",
+                "reconciliation_exceptions",
+                "reconciliation_matched_items",
+                "reconciliation_results",
+                "reconciliation_runs",
+            ):
+                conn.execute(f"DELETE FROM {table}")
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"
+
+        assert not conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall()
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM invoices"
+        ).fetchone()[0] == 330
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM reconciliation_results"
+        ).fetchone()[0] == 0
+
+    return destination

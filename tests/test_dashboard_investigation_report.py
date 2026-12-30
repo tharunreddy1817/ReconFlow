@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from dashboard.components import evidence
+from dashboard.exceptions import DashboardAPIError
 
 def make_investigation(
     status="COMPLETED",
@@ -486,3 +487,65 @@ def test_unavailable_execution_statistics():
 
         metrics.assert_not_called()
 
+def test_freshness_api_failure():
+
+    client = MagicMock()
+    client.get_reconciliation.side_effect = DashboardAPIError(
+        "Reconciliation unavailable."
+    )
+
+    with patch.object(investigation_report, "st") as streamlit:
+
+        investigation_report.render_investigation_freshness(
+            client,
+            make_investigation(),
+        )
+
+        streamlit.warning.assert_called_once_with(
+            "Evidence freshness could not be verified."
+        )
+        streamlit.success.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["invoice_id", "reconciliation_result_id"],
+)
+def test_freshness_missing_identifier(field):
+
+    client = MagicMock()
+    investigation = make_investigation()
+    investigation.pop(field)
+
+    with patch.object(investigation_report, "st") as streamlit:
+
+        investigation_report.render_investigation_freshness(
+            client,
+            investigation,
+        )
+
+        client.get_reconciliation.assert_not_called()
+        streamlit.warning.assert_called_once_with(
+            "Evidence freshness could not be verified."
+        )
+        streamlit.success.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["EXECUTION_FAILED", "EVIDENCE_UNAVAILABLE"],
+)
+def test_freshness_skips_incomplete_investigation(status):
+
+    client = MagicMock()
+
+    with patch.object(investigation_report, "st") as streamlit:
+
+        investigation_report.render_investigation_freshness(
+            client,
+            make_investigation(status=status),
+        )
+
+        client.get_reconciliation.assert_not_called()
+        streamlit.warning.assert_not_called()
+        streamlit.success.assert_not_called()

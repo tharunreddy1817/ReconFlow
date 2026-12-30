@@ -1,6 +1,4 @@
 import json
-from pathlib import Path
-
 import pytest
 
 from app.agent.config import load_agent_config
@@ -24,10 +22,6 @@ from app.agent.providers.base import (
 
 from app.agent.providers.mock_provider import MockProvider
 
-from app.evaluation.agent_models import (
-    AgentEvaluationDataset,
-)
-
 from app.evaluation.agent_metrics import (
     EvaluationApproach,
 )
@@ -50,18 +44,6 @@ from app.evaluation.budget_provider import (
     BudgetControlledProvider,
 )
 
-
-ORIGINAL_DB = Path("data/reconflow.db")
-
-MISSING_DB = Path(
-    "data/results/agent/missing_evidence.db"
-)
-
-DATASET_PATH = Path(
-    "data/results/agent/day14_agent_dataset.json"
-)
-
-
 @pytest.fixture(scope="module")
 def config():
 
@@ -71,11 +53,8 @@ def config():
 
 
 @pytest.fixture(scope="module")
-def dataset():
-
-    return AgentEvaluationDataset.model_validate_json(
-        DATASET_PATH.read_text(encoding="utf-8")
-    )
+def dataset(agent_evaluation_dataset):
+    return agent_evaluation_dataset
 
 
 @pytest.fixture
@@ -86,10 +65,13 @@ def request_data():
     )
 
 
-def build_valid_response(request, reference_id):
-
+def build_valid_response(
+    request,
+    reference_id,
+    agent_seed_db,
+):
     outcome = DeterministicInvestigator(
-        db_path=ORIGINAL_DB
+        db_path=agent_seed_db
     ).investigate(request)
 
     assert outcome.report is not None
@@ -138,19 +120,21 @@ def build_tool_response(request):
 def test_fixed_context_success(
     config,
     request_data,
+    agent_seed_db,
 ):
 
     provider = MockProvider([
         build_valid_response(
             request_data,
             "fixed-reconciliation-001",
+            agent_seed_db,
         )
     ])
 
     investigator = FixedContextInvestigator(
         config=config,
         provider=provider,
-        db_path=ORIGINAL_DB,
+        db_path=agent_seed_db,
     )
 
     outcome = investigator.investigate(request_data)
@@ -178,6 +162,7 @@ def test_fixed_context_success(
 def test_fixed_context_rejects_dynamic_tools(
     config,
     request_data,
+    agent_seed_db,
 ):
 
     provider = MockProvider([
@@ -187,7 +172,7 @@ def test_fixed_context_rejects_dynamic_tools(
     outcome = FixedContextInvestigator(
         config=config,
         provider=provider,
-        db_path=ORIGINAL_DB,
+        db_path=agent_seed_db,
     ).investigate(request_data)
 
     assert outcome.status == (
@@ -210,6 +195,7 @@ def test_fixed_context_rejects_dynamic_tools(
 def test_fixed_context_missing_evidence(
     config,
     request_data,
+    agent_missing_evidence_db,
 ):
 
     provider = MockProvider([])
@@ -217,7 +203,7 @@ def test_fixed_context_missing_evidence(
     outcome = FixedContextInvestigator(
         config=config,
         provider=provider,
-        db_path=MISSING_DB,
+        db_path=agent_missing_evidence_db,
     ).investigate(request_data)
 
     assert outcome.status == (
@@ -231,19 +217,21 @@ def test_fixed_context_missing_evidence(
 def test_fixed_context_invalid_reference(
     config,
     request_data,
+    agent_seed_db,
 ):
 
     provider = MockProvider([
         build_valid_response(
             request_data,
             "fabricated-evidence-id",
+            agent_seed_db,
         )
     ])
 
     outcome = FixedContextInvestigator(
         config=config,
         provider=provider,
-        db_path=ORIGINAL_DB,
+        db_path=agent_seed_db,
     ).investigate(request_data)
 
     assert outcome.status == (
@@ -284,6 +272,7 @@ def test_fixed_context_invalid_responses(
     content,
     finish_reason,
     expected_status,
+    agent_seed_db,
 ):
 
     provider = MockProvider([
@@ -296,7 +285,7 @@ def test_fixed_context_invalid_responses(
     outcome = FixedContextInvestigator(
         config=config,
         provider=provider,
-        db_path=ORIGINAL_DB,
+        db_path=agent_seed_db,
     ).investigate(request_data)
 
     assert outcome.status == expected_status
@@ -306,6 +295,7 @@ def test_fixed_context_invalid_responses(
 def test_fixed_context_provider_failure(
     config,
     request_data,
+    agent_seed_db,
 ):
 
     provider = MockProvider([
@@ -315,7 +305,7 @@ def test_fixed_context_provider_failure(
     outcome = FixedContextInvestigator(
         config=config,
         provider=provider,
-        db_path=ORIGINAL_DB,
+        db_path=agent_seed_db,
     ).investigate(request_data)
 
     assert outcome.status == (
@@ -340,6 +330,8 @@ def test_shared_runner_llm_approaches(
     dataset,
     request_data,
     approach,
+    agent_seed_db,
+    agent_missing_evidence_db,
 ):
 
     selected = dataset.model_copy(
@@ -362,6 +354,7 @@ def test_shared_runner_llm_approaches(
             build_valid_response(
                 request_data,
                 "fixed-reconciliation-001",
+                agent_seed_db,
             )
         ]
 
@@ -376,6 +369,7 @@ def test_shared_runner_llm_approaches(
             build_valid_response(
                 request_data,
                 "mock-evidence-001",
+                agent_seed_db,
             ),
         ]
 
@@ -391,8 +385,8 @@ def test_shared_runner_llm_approaches(
         dataset=selected,
         approach=approach,
         config=config,
-        original_db_path=ORIGINAL_DB,
-        missing_db_path=MISSING_DB,
+        original_db_path=agent_seed_db,
+        missing_db_path=agent_missing_evidence_db,
         provider=provider,
         on_result=checkpoints.append,
     )

@@ -8,6 +8,8 @@ from unittest.mock import MagicMock
 
 from dashboard.views import investigations as investigation_view
 
+from dashboard.components import investigation_report
+
 @pytest.mark.parametrize(
     "status,expected",
     [
@@ -73,7 +75,6 @@ def test_latest_outcome_ignores_unrelated_state(
     investigation_view.render_latest_investigation_outcome(
         client,
         invoice_id="INV-001",
-        reconciliation_result_id="RESULT-001",
     )
 
     client.get_investigation.assert_not_called()
@@ -132,10 +133,19 @@ def test_latest_outcome_stale_evidence_warning(
         review_renderer,
     )
 
+    client.get_reconciliation.return_value = {
+       "result_id": current_result_id,
+    }
+
+    monkeypatch.setattr(
+        investigation_report,
+        "st",
+        streamlit,
+    )
+
     investigation_view.render_latest_investigation_outcome(
         client,
         invoice_id="INV-001",
-        reconciliation_result_id=current_result_id,
     )
 
     client.get_investigation.assert_called_once_with(
@@ -148,6 +158,12 @@ def test_latest_outcome_stale_evidence_warning(
     )
 
     assert streamlit.warning.called == expected_warning
+
+    client.get_reconciliation.assert_called_once_with(
+        "INV-001"
+    )
+
+    assert streamlit.success.called == (not expected_warning)
 
     report_renderer.assert_called_once_with(investigation)
 

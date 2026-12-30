@@ -22,6 +22,9 @@ from dashboard.formatters import (
     format_duration,
 )
 
+from dashboard.api_client import ReconFlowAPIClient
+from dashboard.exceptions import DashboardAPIError
+
 def render_investigation_metadata(
     investigation: dict[str, Any],
 ) -> None:
@@ -298,6 +301,41 @@ def render_execution_summary(
                 execution["total_output_tokens"],
             ),
         ], columns=2)
+
+def render_investigation_freshness(
+    client: ReconFlowAPIClient,
+    investigation: dict[str, Any],
+) -> None:
+
+    if investigation.get("status") != "COMPLETED":
+        return
+
+    stored_id = investigation.get("reconciliation_result_id")
+    invoice_id = investigation.get("invoice_id")
+
+    if not stored_id or not invoice_id:
+        st.warning("Evidence freshness could not be verified.")
+        return
+
+    try:
+        latest = client.get_reconciliation(invoice_id)
+    except DashboardAPIError:
+        st.warning("Evidence freshness could not be verified.")
+        return
+
+    latest_id = latest.get("result_id")
+
+    if not latest_id:
+        st.warning("Evidence freshness could not be verified.")
+
+    elif stored_id == latest_id:
+        st.success("Evidence matches the latest reconciliation result.")
+
+    else:
+        st.warning(
+            "Historical evidence: a newer reconciliation "
+            "result exists. Investigation findings may be outdated."
+        )
 
 def render_investigation_report(
     investigation: dict[str, Any],
