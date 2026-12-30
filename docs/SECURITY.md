@@ -97,3 +97,14 @@ The dependency audit job is expected to report failure while the known Pillow vu
 ## Deployment Guidance
 
 Do not expose ReconFlow directly to untrusted public traffic or use it for autonomous payment processing without additional authentication, authorization, infrastructure security and operational validation.
+
+## Unresolved Dependency Vulnerability
+
+- Vulnerability: CVE-2026-137940
+- Dependency: Pillow 13.0.0
+- Severity: Moderate
+- Status: No patched release available as of December 30, 2026.
+- Dependency auditing remains enforced.
+- Cloud demonstrations are restricted to authorized access.
+- Unrestricted public deployment remains blocked pending
+  remediation and security verification.
