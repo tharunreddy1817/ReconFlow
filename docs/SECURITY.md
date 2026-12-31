@@ -108,3 +108,21 @@ Do not expose ReconFlow directly to untrusted public traffic or use it for auton
 - Cloud demonstrations are restricted to authorized access.
 - Unrestricted public deployment remains blocked pending
   remediation and security verification.
+
+### Day 16 Risk Assessment
+
+- Dependency audit identified only CVE-2026-137940.
+- No direct ImageMath usage was found in application code.
+- Six TIFF rejection regression tests passed.
+- The document upload API validates extensions, file
+  signatures and image formats.
+- Local OCR scripts support TIFF and must only process
+  trusted documents.
+- Indirect dependency exposure cannot be ruled out.
+
+Residual risk is restricted to the private synthetic-data
+demonstration. Public deployment remains blocked.
+
+The security assessment is complete, but vulnerability
+remediation remains pending an upstream patched release.
+The failing dependency audit has not been suppressed.

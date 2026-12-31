@@ -2706,15 +2706,16 @@ expose credentials or initiate paid API requests without approval.
 - Original database SHA-256 unchanged.
 - Additional paid LLM API expenditure: $0.00.
 
-### Outstanding
+### Deferred Beyond Day 16
 
-- 16.3: Dependency vulnerability remediation.
-- 16.9: Final demonstration video recording.
-- Public deployment security verification.
-- Final Day 16 Git checkpoint.
+- Upgrade Pillow when a patched release becomes available.
+- Rerun dependency auditing and regression testing.
+- Complete public deployment security verification.
+- Record an optional portfolio demonstration video.
 
-CVE-2026-137940 remains unresolved because no patched
-Pillow release is available.
+Day 16 security assessment completed with a documented
+unresolved dependency finding. The dependency audit
+remains failing.
 
-Dependency auditing remains enabled. Private deployment
-is complete; unrestricted public deployment remains blocked.
+Private MVP deployment is complete. Demonstration recording
+is excluded from the Day 16 completion criteria.
