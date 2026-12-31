@@ -8,8 +8,8 @@ evidence-grounded AI investigation.
 ![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-blue)
-![Tests](https://img.shields.io/badge/Tests-2301%20Passing-brightgreen)
-![Coverage](https://img.shields.io/badge/Local%20Day%2014%20Coverage-97.18%25-blue)
+![Tests](https://img.shields.io/badge/Tests-2318%20Passing-brightgreen)
+![Coverage](https://img.shields.io/badge/Local%20Day%2016%20Coverage-97.02%25-blue)
 
 ## Overview
 
@@ -300,18 +300,23 @@ Detailed results:
 
 ## Testing and Reliability
 
-Day 14 regression checkpoint:
+Day 16 fresh-environment regression checkpoint:
 
-- 2,301 automated tests passed.
-- 97.18% combined statement and branch coverage across application
+- 2,318 automated tests passed.
+- 97.02% combined statement and branch coverage across application
   and dashboard packages.
 - Unit, integration, security, concurrency and end-to-end testing.
 - Scripted AI providers for reproducible offline integration tests.
 
 Coverage measures code execution, not guaranteed correctness.
 
-GitHub Actions is configured for regression testing and dependency
-auditing. Hosted CI currently fails. Confirmed issues include a missing generated agent evaluation dataset and Python runner compatibility. Remediation is pending.
+Hosted automated tests passed on Day 16. The dependency audit remains failing due to CVE-2026-137940.
+
+## Private Cloud Deployment
+
+ReconFlow was privately deployed on Microsoft Azure using Docker. Cloud smoke tests passed. Access is restricted through an SSH tunnel.
+
+See the [Deployment Guide](docs/DEPLOYMENT.md).
 
 ## Security and Financial Integrity
 

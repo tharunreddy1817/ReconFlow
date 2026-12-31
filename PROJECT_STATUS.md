@@ -2690,4 +2690,31 @@ a comprehensive secret or Git history audit.
 Do not weaken test assertions, suppress security findings,
 expose credentials or initiate paid API requests without approval.
 
-Deployment remains pending.
+## Day 16 Progress
+
+### Completed
+
+- Clean-checkout test failures resolved.
+- Fresh-environment installation verified.
+- 2,318 automated tests passed.
+- Combined statement and branch coverage: 97.02%.
+- Hosted automated tests passed.
+- Offline demonstration mode implemented.
+- Dashboard usability improvements completed.
+- Docker image built successfully.
+- Private Azure deployment and smoke tests completed.
+- Original database SHA-256 unchanged.
+- Additional paid LLM API expenditure: $0.00.
+
+### Outstanding
+
+- 16.3: Dependency vulnerability remediation.
+- 16.9: Final demonstration video recording.
+- Public deployment security verification.
+- Final Day 16 Git checkpoint.
+
+CVE-2026-137940 remains unresolved because no patched
+Pillow release is available.
+
+Dependency auditing remains enabled. Private deployment
+is complete; unrestricted public deployment remains blocked.
